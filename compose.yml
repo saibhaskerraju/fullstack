@@ -1,0 +1,35 @@
+# Distinct project name so `docker compose up` never recreates the dev containers,
+# which compose-container.yml creates under the default project name "fullstack".
+name: fullstack-app
+
+services:
+  fastapi:
+    container_name: fullstack-backend
+    image: fullstack-backend
+    build:
+      context: backend/.
+      dockerfile: Dockerfile
+    env_file:
+      - backend/.env.local
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  frontend:
+    container_name: fullstack-frontend
+    image: fullstack-frontend
+    build:
+      context: frontend/.
+      dockerfile: Dockerfile
+    env_file:
+      - frontend/.env.local
+    ports:
+      - "3000:3000"
+    depends_on:
+      fastapi:
+        condition: service_healthy

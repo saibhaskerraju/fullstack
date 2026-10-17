@@ -1,0 +1,80 @@
+version: "3"
+
+tasks:
+  # ---------------------------------------------------------------------------
+  # Prerequisite checks (internal; reused via deps so every task fails fast
+  # with an actionable message instead of a raw "command not found").
+  # ---------------------------------------------------------------------------
+  _docker:
+    internal: true
+    preconditions:
+      - sh: docker --version
+        msg: "Docker is not installed. Install Docker Desktop: https://docs.docker.com/get-docker/"
+      - sh: docker compose version
+        msg: "Docker Compose v2 plugin is missing (it ships with Docker Desktop)."
+      - sh: docker info
+        msg: "Docker daemon is not running. Start Docker Desktop and retry."
+
+  _precommit:
+    internal: true
+    preconditions:
+      - sh: pre-commit --version
+        msg: "pre-commit is not installed. See README.md: uv tool install pre-commit (or pipx install pre-commit)."
+
+  doctor:
+    desc: Check that all host prerequisites are present (Docker, Compose, daemon, pre-commit)
+    deps: [_docker, _precommit]
+    cmds:
+      - echo "All prerequisites OK"
+
+  # ---------------------------------------------------------------------------
+  # Application stack (compose.yml)
+  # ---------------------------------------------------------------------------
+  up:
+    desc: Build and start the full stack (backend :8000, frontend :3000)
+    deps: [_docker]
+    cmds:
+      - docker compose up --build
+
+  down:
+    desc: Stop and remove the stack
+    deps: [_docker]
+    cmds:
+      - docker compose down
+
+  logs:
+    desc: "Tail logs; optionally one service: task logs -- fastapi | frontend"
+    deps: [_docker]
+    cmds:
+      - docker compose logs -f {{.CLI_ARGS}}
+
+  ps:
+    desc: Show running stack containers
+    deps: [_docker]
+    cmds:
+      - docker compose ps
+
+  # ---------------------------------------------------------------------------
+  # Dev-container / pre-commit hook images (compose-container.yml)
+  # ---------------------------------------------------------------------------
+  build-dev:
+    desc: Rebuild the dev-container and pre-commit hook images
+    deps: [_docker]
+    cmds:
+      - docker compose -f compose-container.yml build
+
+  # ---------------------------------------------------------------------------
+  # pre-commit
+  # ---------------------------------------------------------------------------
+  precommit:install:
+    desc: Enable the git hook and build the images it needs (one-time)
+    deps: [_docker, _precommit]
+    cmds:
+      - pre-commit install
+      - task: build-dev
+
+  precommit:run:
+    desc: Run every pre-commit hook against all files
+    deps: [_docker, _precommit]
+    cmds:
+      - pre-commit run --all-files

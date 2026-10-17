@@ -1,0 +1,85 @@
+default_install_hook_types: [pre-commit]
+exclude: ^(frontend/\.next/|frontend/node_modules/|backend/\.venv/)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        exclude: ^\.devcontainer/.*\.json$   # JSON with comments
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  # Everything below runs inside Docker; nothing but pre-commit itself is installed on the host.
+  - repo: local
+    hooks:
+      - id: build-tool-images
+        name: build dev images used by hooks
+        language: system
+        entry: docker compose -f compose-container.yml build --quiet
+        pass_filenames: false
+        files: ^(backend/(Dockerfile|pyproject\.toml|uv\.lock)|frontend/(Dockerfile|package\.json|package-lock\.json)|compose-container\.yml)$
+
+      - id: ruff
+        name: ruff (backend)
+        language: docker_image
+        entry: ghcr.io/astral-sh/ruff:0.14.3 check --fix --config backend/pyproject.toml
+        files: ^backend/.*\.py$
+      - id: ruff-format
+        name: ruff format (backend)
+        language: docker_image
+        entry: ghcr.io/astral-sh/ruff:0.14.3 format --config backend/pyproject.toml
+        files: ^backend/.*\.py$
+
+      - id: mypy
+        name: mypy (backend)
+        language: docker_image
+        entry: fullstack-backend-dev mypy --config-file backend/pyproject.toml
+        files: ^backend/.*\.py$
+
+      - id: bandit
+        name: bandit (backend)
+        language: docker_image
+        entry: ghcr.io/pycqa/bandit/bandit@sha256:e4719e136e3a4fa8d19cfb0e58e292b253d3202b4a32e7433c98df963391210e -q
+        files: ^backend/.*\.py$
+
+      - id: gitleaks
+        name: gitleaks
+        language: docker_image
+        entry: zricethezav/gitleaks:v8.23.1 git --pre-commit --staged --redact
+        pass_filenames: false
+
+      - id: hadolint
+        name: hadolint (Dockerfiles)
+        language: docker_image
+        entry: hadolint/hadolint:v2.12.0 hadolint --ignore DL3008
+        files: ^(backend|frontend)/Dockerfile$
+
+      - id: semgrep
+        name: semgrep (frontend)
+        language: docker_image
+        entry: semgrep/semgrep:1.177.0 semgrep --config p/typescript --error --skip-unknown-extensions
+        files: ^frontend/.*\.(ts|tsx|js|mjs)$
+
+      - id: eslint
+        name: eslint (frontend)
+        language: docker_image
+        entry: fullstack-frontend-dev /app/node_modules/.bin/eslint --config frontend/eslint.config.mjs
+        files: ^frontend/.*\.(ts|tsx|js|mjs)$
+      - id: prettier
+        name: prettier (frontend)
+        language: docker_image
+        entry: fullstack-frontend-dev /app/node_modules/.bin/prettier --write
+        files: ^frontend/.*\.(ts|tsx|js|mjs|json|css|md)$
+        exclude: ^frontend/(package-lock\.json|AGENTS\.md|CLAUDE\.md)$
+
+      - id: npm-audit
+        name: npm audit (frontend)
+        language: docker_image
+        entry: node:22-bookworm-slim npm audit --prefix frontend --omit=dev --audit-level=high
+        pass_filenames: false
+        files: ^frontend/package(-lock)?\.json$

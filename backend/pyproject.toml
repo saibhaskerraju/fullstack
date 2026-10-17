@@ -1,0 +1,42 @@
+[project]
+name = "fastapi-template"
+version = "0.1.0"
+description = "Add your description here"
+authors = [{ name = "Bhasker", email = "saibhaskerraju@outlook.com" }]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.141.1",
+    "uvicorn>=0.38.0,<0.39",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.3,<0.15",
+    "mypy>=1.14,<2",
+    "bandit>=1.8,<2",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+fix = true
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = []
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+exclude = ["^\\.venv/"]
+
+[tool.bandit]
+exclude_dirs = [".venv"]

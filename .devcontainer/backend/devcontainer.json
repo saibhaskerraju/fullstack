@@ -1,0 +1,30 @@
+{
+	"name": "fullstack-backend",
+	"dockerComposeFile": [
+		"../../compose-container.yml"
+	],
+	"service": "fastapi",
+	"workspaceFolder": "/workspace/backend",
+	"postCreateCommand": "uv sync --locked",
+	"customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "humao.rest-client",
+        "charliermarsh.ruff",
+        "PKief.material-icon-theme",
+        "njqdev.vscode-python-typehint",
+        "KevinRose.vsc-python-indent",
+        "njpwerner.autodocstring",
+        "LittleFoxTeam.vscode-python-test-adapter",
+        "formulahendry.code-runner"
+      ],
+      "settings": {
+        "python.formatting.provider": "none", // Disable default python formater
+        "editor.formatOnSave": true,
+        "ruff.format.onSave": true, // Ruff's own setting for format on save.
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+      }
+    }
+}
+}

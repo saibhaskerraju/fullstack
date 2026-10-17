@@ -1,0 +1,23 @@
+services:
+  fastapi:
+    build:
+      context: backend/.
+      dockerfile: Dockerfile
+      target: dev
+    image: fullstack-backend-dev
+    env_file:
+      - backend/.env.local
+    volumes:
+      - .:/workspace:cached
+    command: sleep infinity
+  frontend:
+    build:
+      context: frontend/.
+      dockerfile: Dockerfile
+      target: dev
+    image: fullstack-frontend-dev
+    env_file:
+      - frontend/.env.local
+    volumes:
+      - .:/workspace:cached
+    command: sleep infinity

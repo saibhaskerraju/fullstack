@@ -1,0 +1,5 @@
+name: local
+variables:
+  - name: backend_baseurl
+    value: http://localhost:8000
+    description: ""

@@ -1,0 +1,12 @@
+.venv
+.devcontainer
+__pycache__/
+*.pyc
+.git
+.vscode
+.env
+.env.local
+.ruff_cache/
+Dockerfile*
+*.md
+makefile

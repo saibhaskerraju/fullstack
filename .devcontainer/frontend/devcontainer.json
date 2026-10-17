@@ -1,0 +1,45 @@
+{
+	"name": "fullstack-frontend",
+	"dockerComposeFile": [
+		"../../compose-container.yml"
+	],
+	"service": "frontend",
+	"workspaceFolder": "/workspace/frontend",
+	"forwardPorts": [3000],
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"dbaeumer.vscode-eslint",
+				"esbenp.prettier-vscode",
+				"ms-vscode.vscode-typescript-next",
+				"formulahendry.auto-rename-tag",
+				"dsznajder.es7-react-js-snippets",
+				"christian-kohler.npm-intellisense",
+				"christian-kohler.path-intellisense",
+				"usernamehw.errorlens",
+				"eamodio.gitlens",
+				"streetsidesoftware.code-spell-checker",
+				"PKief.material-icon-theme"
+			],
+			"settings": {
+				"editor.formatOnSave": true,
+				"editor.defaultFormatter": "esbenp.prettier-vscode",
+				"editor.codeActionsOnSave": {
+					"source.fixAll.eslint": "explicit"
+				},
+				"eslint.useFlatConfig": true,
+				"eslint.validate": ["typescript", "typescriptreact"],
+				"prettier.requireConfig": true,
+				"typescript.tsdk": "node_modules/typescript/lib",
+				"typescript.enablePromptUseWorkspaceTsdk": true,
+				"typescript.preferences.importModuleSpecifier": "non-relative",
+				"files.eol": "\n",
+				"[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+				"[typescriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+				"[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+				"[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+				"[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" }
+			}
+		}
+	}
+}
