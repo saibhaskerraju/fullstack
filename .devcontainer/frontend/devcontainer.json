@@ -5,6 +5,9 @@
 	],
 	"service": "frontend",
 	"workspaceFolder": "/workspace/frontend",
+	"remoteUser": "root",
+	"updateRemoteUserUID": true,
+	"shutdownAction": "stopCompose",
 	"forwardPorts": [3000],
 	"customizations": {
 		"vscode": {

@@ -2,6 +2,18 @@
 
 Next.js 16 (App Router) frontend, TypeScript only. Node 22 lives inside Docker — nothing needs to be installed on the host.
 
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `app/page.tsx`, `app/layout.tsx` | Page shell; `AppInsightsProvider` wraps the body |
+| `app/config/route.ts` | `GET /config`: serves App Insights connection string and OTel identity from env at runtime |
+| `components/app-insights-provider.tsx` | Browser SDK init, telemetry initializer, log sink |
+| `lib/api.ts` | Axios client, `baseURL: /api`, `[Frontend]` request/response logs |
+| `lib/log.ts` | Console + App Insights `trackTrace` logger with startup buffering |
+| `proxy.ts` | Rewrites `/api/*` to `BACKEND_BASEURL`; forwards headers so `traceparent` reaches the backend |
+| `.env` | Tracked template; copy to `.env.local` (gitignored) |
+
 ## Run
 
 From the project root, together with the backend:
@@ -47,11 +59,32 @@ ESLint, Prettier and `tsc` all skip `node_modules`, `.next`, `out`, `build`, `co
 
 ## Environment variables
 
-| Variable          | Used by    | Value                                                                                                                                |
-| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+Read by the Next.js server at runtime (not at build) and, for the telemetry
+ones, served to the browser via `/config`.
+
+| Variable | Used by | Value |
+| ----------------------- | -------------------- | -------------------------------------------------------------------- |
 | `BACKEND_BASEURL` | `proxy.ts` | Backend URL as seen from the Next.js server, e.g. `http://fastapi:8000` inside compose. Required; the proxy throws if it is missing. |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | `/config` → browser SDK | Empty disables browser telemetry (with a `[Frontend]` warning) |
+| `ENV_MODE` | `/config` → browser SDK | → `customDimensions["deployment.environment"]` |
+| `OTEL_SERVICE_NAMESPACE` | `/config` → browser SDK | With `OTEL_SERVICE_NAME` → `cloud_RoleName` |
+| `OTEL_SERVICE_NAME` | `/config` → browser SDK | `frontend` |
+| `OTEL_SERVICE_INSTANCE_ID` | `/config` → browser SDK | → `cloud_RoleInstance` |
 
 Read from `frontend/.env.local` by compose. There are no `NEXT_PUBLIC_*` variables; the browser never needs the backend address.
+
+## Telemetry
+
+`AppInsightsProvider` fetches `/config`, initialises the SDK with CORS
+correlation and request-header tracking so every `fetch` to `/api/*` carries a
+`traceparent`, stamps the role/instance/environment on each envelope, and
+registers `lib/log.ts` as a sink so `[Frontend]` lines land in the `traces`
+table. `lib/log.ts` is the only logging entry point — never use `console.*`
+directly. Log lines carry lengths and timings, never user content. Details in
+[ADR-001](../decision/001-distributed-tracing-app-insights.md).
+
+Browser ad/privacy blockers often block the ingestion endpoint; use a clean
+profile when verifying.
 
 ## Dependencies
 

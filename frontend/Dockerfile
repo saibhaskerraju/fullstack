@@ -12,6 +12,7 @@ FROM base AS build
 RUN npm ci --no-audit --no-fund
 
 COPY app ./app
+COPY components ./components
 COPY lib ./lib
 COPY public ./public
 COPY proxy.ts ./proxy.ts

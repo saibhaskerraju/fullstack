@@ -1,6 +1,16 @@
 version: "3"
 
 tasks:
+  help:
+    desc: Show available tasks and usage
+    cmds:
+      - task --list
+
+  default:
+    desc: Show available tasks and usage
+    cmds:
+      - task --list
+
   # ---------------------------------------------------------------------------
   # Prerequisite checks (internal; reused via deps so every task fails fast
   # with an actionable message instead of a raw "command not found").
@@ -62,6 +72,30 @@ tasks:
     deps: [_docker]
     cmds:
       - docker compose -f compose-container.yml build
+
+  # ---------------------------------------------------------------------------
+  # Azure MCP server (compose.azure-mcp.yml) — see azure-mcp/README.md
+  # ---------------------------------------------------------------------------
+  mcp:up:
+    desc: Start the Azure MCP server in the background (http://localhost:8080)
+    deps: [_docker]
+    preconditions:
+      - sh: test -f azure-mcp/.env.local
+        msg: "azure-mcp/.env.local is missing. Copy azure-mcp/.env and fill in the service principal."
+    cmds:
+      - docker compose -f compose.azure-mcp.yml up -d
+
+  mcp:down:
+    desc: Stop and remove the Azure MCP server
+    deps: [_docker]
+    cmds:
+      - docker compose -f compose.azure-mcp.yml down
+
+  mcp:logs:
+    desc: Tail Azure MCP server logs
+    deps: [_docker]
+    cmds:
+      - docker compose -f compose.azure-mcp.yml logs -f
 
   # ---------------------------------------------------------------------------
   # pre-commit

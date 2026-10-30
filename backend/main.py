@@ -1,14 +1,20 @@
+import logging
+
 import uvicorn
 from fastapi import APIRouter, FastAPI
 
 import settings
+import telemetry
 
 app = FastAPI()
+telemetry.setup(app)
 api = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
 
 
 @app.get("/")
 async def read_root():
+    logger.info("root request received")
     return {"message": "Hello, FastAPI!"}
 
 

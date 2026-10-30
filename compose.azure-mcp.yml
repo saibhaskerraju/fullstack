@@ -1,0 +1,55 @@
+# Azure MCP Server — standalone developer tool, independent of the app stack.
+#
+#   docker compose -f compose.azure-mcp.yml up -d
+#
+# Runs Microsoft's Azure MCP Server over HTTP on http://localhost:8080 so any
+# MCP-capable editor (VS Code, Cursor, Windsurf, Devin, Claude Code, IntelliJ)
+# can connect to it as a remote server. Authenticates to Azure with a service
+# principal; what the agent can see/do equals that SP's RBAC — see azure-mcp/README.md.
+#
+# Security posture (local desktop use only):
+#   * bound to 127.0.0.1 — not reachable from the LAN
+#   * --read-only — no create/modify/delete tools are exposed
+#   * incoming MCP auth disabled — anyone who can reach the port acts as the SP.
+#     Do NOT reuse this file on a shared host; use Entra incoming auth there.
+#
+# Why the socat sidecar: when incoming auth is disabled the server refuses any
+# non-loopback bind (it exits if ASPNETCORE_URLS is not localhost) and listens on
+# http://localhost:5000 inside the container, which Docker port-publishing cannot
+# reach. The sidecar shares the server's network namespace and relays
+# 0.0.0.0:8080 -> 127.0.0.1:5000; the port is published on the host as 127.0.0.1:8080.
+name: azure-mcp
+
+services:
+  azure-mcp:
+    container_name: azure-mcp
+    image: mcr.microsoft.com/azure-sdk/azure-mcp:2.0.5
+    # The image ENTRYPOINT is `server start`; these are appended as its args.
+    command:
+      - --transport
+      - http
+      - --mode
+      - namespace
+      - --read-only
+      - --outgoing-auth-strategy
+      - UseHostingEnvironmentIdentity
+      - --dangerously-disable-http-incoming-auth
+    env_file:
+      - azure-mcp/.env.local # AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
+    environment:
+      AZURE_TOKEN_CREDENTIALS: environmentcredential
+      AZURE_MCP_INCLUDE_PRODUCTION_CREDENTIALS: "true"
+      AZURE_MCP_DANGEROUSLY_DISABLE_HTTPS_REDIRECTION: "true"
+      AZURE_MCP_COLLECT_TELEMETRY: "false"
+    ports:
+      - "127.0.0.1:8080:8080" # published here because the relay shares this netns
+    restart: unless-stopped
+
+  azure-mcp-relay:
+    container_name: azure-mcp-relay
+    image: alpine/socat:1.8.0.0
+    network_mode: "service:azure-mcp"
+    command: TCP-LISTEN:8080,fork,reuseaddr TCP:127.0.0.1:5000
+    depends_on:
+      - azure-mcp
+    restart: unless-stopped

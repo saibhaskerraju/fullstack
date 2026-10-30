@@ -58,13 +58,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH" \
     HOME=/home/app
 
-RUN groupadd --system --gid 1001 app \
+# curl is only needed for the container health check.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 1001 app \
     && useradd --system --uid 1001 --gid app --create-home --home-dir /home/app app
 
 WORKDIR /app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
-COPY --chown=app:app main.py settings.py uvicorn_config.py ./
+COPY --chown=app:app main.py settings.py telemetry.py uvicorn_config.py ./
 
 USER app
 

@@ -5,6 +5,9 @@
 	],
 	"service": "fastapi",
 	"workspaceFolder": "/workspace/backend",
+	"remoteUser": "root",
+	"updateRemoteUserUID": true,
+	"shutdownAction": "stopCompose",
 	"postCreateCommand": "uv sync --locked",
 	"customizations": {
     "vscode": {
