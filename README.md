@@ -51,12 +51,15 @@ ones are also exposed as `make check` in each service.
 
 ## Prerequisites
 
+- [Git](https://git-scm.com)
 - Docker Desktop (or Docker Engine with the Compose v2 plugin)
 - [Task](https://taskfile.dev)
   - Windows: `winget install Task.Task`
   - macOS: `brew install go-task`
   - Linux: `sh -c "$(curl -sL https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin`
 - `pre-commit` only if you commit from this machine: `uv tool install pre-commit` or `pipx install pre-commit`
+  (requires [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io) on the host)
+- VS Code with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension, only if you want to use the dev containers
 
 Run `task doctor` to confirm.
 
