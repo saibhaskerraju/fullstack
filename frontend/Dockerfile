@@ -15,7 +15,9 @@ COPY app ./app
 COPY components ./components
 COPY lib ./lib
 COPY public ./public
+# >>> layer:api
 COPY proxy.ts ./proxy.ts
+# <<< layer:api
 COPY next.config.ts ./next.config.ts
 COPY tsconfig.json ./tsconfig.json
 COPY postcss.config.mjs ./postcss.config.mjs
@@ -36,6 +38,17 @@ RUN apt-get update \
     && ln -s /app/node_modules /node_modules
 
 
+# End-to-end test runner: Playwright with browsers; version matches @playwright/test.
+FROM mcr.microsoft.com/playwright:v1.65.2-noble AS e2e
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+
+RUN npm ci --no-audit --no-fund \
+    && ln -s /app/node_modules /node_modules
+
+
 FROM node:22-bookworm-slim AS runtime
 
 WORKDIR /app
@@ -53,5 +66,8 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 USER node
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 CMD ["node", "server.js"]
