@@ -1,3 +1,6 @@
+# >>> layer:template
+# Layer blocks are removed by `task init` when an app does not use that layer.
+# <<< layer:template
 default_install_hook_types: [pre-commit]
 exclude: ^(frontend/\.next/|frontend/node_modules/|backend/\.venv/)
 
@@ -24,6 +27,19 @@ repos:
         pass_filenames: false
         files: ^(backend/(Dockerfile|pyproject\.toml|uv\.lock)|frontend/(Dockerfile|package\.json|package-lock\.json)|compose-container\.yml)$
 
+      - id: gitleaks
+        name: gitleaks
+        language: docker_image
+        entry: zricethezav/gitleaks:v8.23.1 git --pre-commit --staged --redact
+        pass_filenames: false
+
+      - id: hadolint
+        name: hadolint (Dockerfiles)
+        language: docker_image
+        entry: hadolint/hadolint:v2.12.0 hadolint --ignore DL3008
+        files: ^(backend|frontend|db)/Dockerfile$
+
+      # >>> layer:api
       - id: ruff
         name: ruff (backend)
         language: docker_image
@@ -35,30 +51,28 @@ repos:
         entry: ghcr.io/astral-sh/ruff:0.14.3 format --config backend/pyproject.toml
         files: ^backend/.*\.py$
 
-      - id: mypy
-        name: mypy (backend)
+      - id: ty
+        name: ty (backend)
         language: docker_image
-        entry: fullstack-backend-dev mypy --config-file backend/pyproject.toml
-        files: ^backend/.*\.py$
+        entry: fullstack-backend-dev ty check --project backend --python /workspace/backend/.venv
+        pass_filenames: false
+        files: ^backend/.*\.py$|^backend/pyproject\.toml$
 
       - id: bandit
         name: bandit (backend)
         language: docker_image
-        entry: ghcr.io/pycqa/bandit/bandit@sha256:e4719e136e3a4fa8d19cfb0e58e292b253d3202b4a32e7433c98df963391210e -q
+        entry: ghcr.io/pycqa/bandit/bandit@sha256:e4719e136e3a4fa8d19cfb0e58e292b253d3202b4a32e7433c98df963391210e -q -c backend/pyproject.toml
         files: ^backend/.*\.py$
 
-      - id: gitleaks
-        name: gitleaks
+      - id: pip-audit
+        name: pip-audit (backend)
         language: docker_image
-        entry: zricethezav/gitleaks:v8.23.1 git --pre-commit --staged --redact
+        entry: fullstack-backend-dev sh -c "cd backend && make audit"
         pass_filenames: false
+        files: ^backend/(pyproject\.toml|uv\.lock)$
+      # <<< layer:api
 
-      - id: hadolint
-        name: hadolint (Dockerfiles)
-        language: docker_image
-        entry: hadolint/hadolint:v2.12.0 hadolint --ignore DL3008
-        files: ^(backend|frontend)/Dockerfile$
-
+      # >>> layer:web
       - id: semgrep
         name: semgrep (frontend)
         language: docker_image
@@ -76,6 +90,12 @@ repos:
         entry: fullstack-frontend-dev /app/node_modules/.bin/prettier --write
         files: ^frontend/.*\.(ts|tsx|js|mjs|json|css|md)$
         exclude: ^frontend/(package-lock\.json|AGENTS\.md|CLAUDE\.md)$
+      - id: tsc
+        name: tsc (frontend)
+        language: docker_image
+        entry: fullstack-frontend-dev sh -c "cd frontend && /app/node_modules/.bin/next typegen && /app/node_modules/.bin/tsc --noEmit"
+        pass_filenames: false
+        files: ^frontend/.*\.(ts|tsx|mts)$|^frontend/tsconfig\.json$
 
       - id: npm-audit
         name: npm audit (frontend)
@@ -83,3 +103,4 @@ repos:
         entry: node:22-bookworm-slim npm audit --prefix frontend --omit=dev --audit-level=high
         pass_filenames: false
         files: ^frontend/package(-lock)?\.json$
+      # <<< layer:web

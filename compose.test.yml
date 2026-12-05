@@ -1,0 +1,61 @@
+# Test stack used by `task test`: a throwaway Postgres migrated by Flyway, and the
+# dev images running each layer's tests with the repo mounted at /src.
+name: fullstack-test
+
+services:
+  # >>> layer:db
+  postgres-test:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: app_test
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: test-only
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  flyway-test:
+    image: fullstack-db
+    build:
+      context: db/.
+      dockerfile: Dockerfile
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres-test:5432/app_test
+      FLYWAY_USER: app
+      FLYWAY_PASSWORD: test-only
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+  # <<< layer:db
+
+  # >>> layer:api
+  api-test:
+    image: fullstack-backend-dev
+    working_dir: /src/backend
+    volumes:
+      - .:/src
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      # >>> layer:db
+      DATABASE_URL: postgresql+psycopg://app:test-only@postgres-test:5432/app_test
+      # <<< layer:db
+    command: ["pytest", "-p", "no:cacheprovider"]
+    # >>> layer:db
+    depends_on:
+      flyway-test:
+        condition: service_completed_successfully
+    # <<< layer:db
+  # <<< layer:api
+
+  # >>> layer:web
+  web-test:
+    image: fullstack-frontend-dev
+    working_dir: /src/frontend
+    volumes:
+      - .:/src
+    command: ["/app/node_modules/.bin/vitest", "run"]
+  # <<< layer:web

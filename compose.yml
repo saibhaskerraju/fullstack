@@ -1,10 +1,44 @@
+# Production-shaped stack.
+# >>> layer:template
+# Layer blocks are removed by `task init` when an app does not use that layer.
+# <<< layer:template
 # Distinct project name so `docker compose up` never recreates the dev containers,
 # which compose-container.yml creates under the default project name "fullstack".
+# Parallel stacks: set COMPOSE_PROJECT_NAME and the *_PORT variables.
 name: fullstack-app
 
 services:
+  # >>> layer:db
+  postgres:
+    image: postgres:18.7-alpine
+    env_file:
+      - db/.env.local
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+
+  flyway:
+    image: fullstack-db
+    build:
+      context: db/.
+      dockerfile: Dockerfile
+    env_file:
+      - db/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+  # <<< layer:db
+
+  # >>> layer:api
   fastapi:
-    container_name: fullstack-backend
     image: fullstack-backend
     build:
       context: backend/.
@@ -12,17 +46,23 @@ services:
     env_file:
       - backend/.env.local
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     healthcheck:
       # $$PORT is escaped so the container shell expands it, not compose.
       test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:$${PORT:-8000}/api/health || exit 1"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
       start_period: 15s
       retries: 3
+    # >>> layer:db
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+    # <<< layer:db
+  # <<< layer:api
 
+  # >>> layer:web
   frontend:
-    container_name: fullstack-frontend
     image: fullstack-frontend
     build:
       context: frontend/.
@@ -30,7 +70,33 @@ services:
     env_file:
       - frontend/.env.local
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
+    # >>> layer:api
     depends_on:
       fastapi:
         condition: service_healthy
+    # <<< layer:api
+
+  # Playwright runner for `task e2e`; only started with --profile e2e.
+  e2e:
+    profiles: ["e2e"]
+    image: fullstack-frontend-e2e
+    build:
+      context: frontend/.
+      dockerfile: Dockerfile
+      target: e2e
+    working_dir: /src/frontend
+    volumes:
+      - .:/src
+    environment:
+      E2E_BASE_URL: http://frontend:3000
+    command: ["/app/node_modules/.bin/playwright", "test"]
+    depends_on:
+      frontend:
+        condition: service_healthy
+  # <<< layer:web
+
+# >>> layer:db
+volumes:
+  postgres-data:
+# <<< layer:db
