@@ -1,0 +1,120 @@
+"""Tests for scripts/init.py, run against a copy of the template."""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+import init  # noqa: E402
+
+TEMPLATE = Path(__file__).resolve().parents[1]
+IGNORED = shutil.ignore_patterns(
+    ".git", "node_modules", ".venv", ".next", "__pycache__", ".env.local", "*.pyc"
+)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    copy = tmp_path / "repo"
+    shutil.copytree(TEMPLATE, copy, ignore=IGNORED)
+    return copy
+
+
+def _all_text(root: Path) -> str:
+    """Every text file except factory.json, which names the template on purpose."""
+    files = [p for p in init.text_files(root) if p.name != "factory.json"]
+    return "\n".join(path.read_text() for path in files)
+
+
+@pytest.mark.parametrize("value", ["", "web,db", "api,cache", ",", "db,web"])
+def test_parse_layers_rejects_invalid_combinations(value: str) -> None:
+    with pytest.raises(init.InitError):
+        init.parse_layers(value)
+
+
+@pytest.mark.parametrize("name", ["My-App", "a", "1app", "app_name", "app-"])
+def test_validate_name_rejects_bad_names(name: str) -> None:
+    with pytest.raises(init.InitError):
+        init.validate_name(name)
+
+
+def test_strip_layers_removes_blocks_of_removed_layers_only() -> None:
+    text = "a\n# >>> layer:db\nb\n# <<< layer:db\n# >>> layer:api\nc\n# <<< layer:api\n"
+
+    assert init.strip_layers(text, {"db"}) == "a\nc\n"
+
+
+def test_strip_layers_removes_nested_kept_block_inside_removed_block() -> None:
+    text = "# >>> layer:api\na\n# >>> layer:db\nb\n# <<< layer:db\n# <<< layer:api\nc\n"
+
+    assert init.strip_layers(text, {"api"}) == "c\n"
+
+
+def test_strip_layers_rejects_unclosed_block() -> None:
+    with pytest.raises(init.InitError):
+        init.strip_layers("# >>> layer:db\nb\n", {"db"})
+
+
+@pytest.mark.parametrize(
+    ("layers", "gone", "present"),
+    [
+        ("db,api,web", ["scripts"], ["db", "backend/app/db.py", "frontend/proxy.ts"]),
+        ("api,web", ["db", "backend/app/db.py", "backend/tests/db"], ["frontend"]),
+        ("db,api", ["frontend", ".devcontainer/frontend"], ["db", "contract"]),
+        ("api", ["db", "frontend"], ["backend", "contract"]),
+        ("web", ["db", "backend", "contract", "frontend/lib/api"], ["frontend"]),
+        ("db", ["backend", "frontend", "compose-container.yml"], ["db"]),
+    ],
+)
+def test_init_keeps_only_the_requested_layers(
+    repo: Path, layers: str, gone: list[str], present: list[str]
+) -> None:
+    assert init.main(["my-app", "--layers", layers, "--root", str(repo)]) == 0
+
+    for relative in gone:
+        assert not (repo / relative).exists(), relative
+    for relative in present + ["azure-mcp", "decision"]:
+        assert (repo / relative).exists(), relative
+    text = _all_text(repo)
+    assert ">>> layer:" not in text
+    assert "<<< layer:" not in text
+    assert "fullstack" not in text
+
+
+def test_init_writes_manifest(repo: Path) -> None:
+    init.main(["my-app", "--layers", "web,api", "--root", str(repo)])
+
+    manifest = json.loads((repo / "factory.json").read_text())
+    assert manifest["name"] == "my-app"
+    assert manifest["layers"] == ["api", "web"]
+
+
+def test_init_refuses_to_run_twice(repo: Path) -> None:
+    init.main(["my-app", "--layers", "api", "--root", str(repo)])
+    shutil.copy(TEMPLATE / "scripts" / "init.py", repo / "init.py")
+
+    assert init.main(["other", "--layers", "api", "--root", str(repo)]) == 2
+
+
+@pytest.mark.parametrize("layers", ["db,api,web", "api,web", "db,api", "web", "db"])
+def test_init_leaves_valid_compose_files(repo: Path, layers: str) -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("docker not installed")
+    init.main(["my-app", "--layers", layers, "--root", str(repo)])
+    for template in repo.glob("*/.env"):
+        shutil.copy(template, template.with_name(".env.local"))
+
+    for compose in ["compose.yml", "compose.test.yml"]:
+        result = subprocess.run(
+            ["docker", "compose", "-f", compose, "config", "-q"],
+            cwd=repo,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, f"{compose}: {result.stderr}"
