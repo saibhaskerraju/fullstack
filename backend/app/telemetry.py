@@ -2,11 +2,15 @@
 
 Auto-instrumentation covers the request span (with W3C traceparent extraction),
 outbound httpx/requests calls and stdlib logging. Stage-level spans inside the
-RAG pipeline are added where needed with ``tracer.start_as_current_span``.
+request handling are added where needed with ``tracer.start_as_current_span``.
+
+Telemetry is optional: with no ``APPLICATIONINSIGHTS_CONNECTION_STRING`` the
+log prefix is still applied, but nothing is exported.
 """
 
 import logging
 import sys
+from typing import override
 
 from azure.monitor.opentelemetry import configure_azure_monitor
 from fastapi import FastAPI
@@ -16,7 +20,7 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import Span, SpanProcessor
 from uvicorn.logging import AccessFormatter, DefaultFormatter
 
-import settings
+from app import settings
 
 LOG_PREFIX = "[Backend] "
 ENVIRONMENT_ATTRIBUTE = "deployment.environment"
@@ -34,6 +38,7 @@ class EnvironmentSpanProcessor(SpanProcessor):
     environment has to travel as a span attribute to reach customDimensions.
     """
 
+    @override
     def on_start(self, span: Span, parent_context: Context | None = None) -> None:
         span.set_attribute(ENVIRONMENT_ATTRIBUTE, settings.ENV_MODE)
 
@@ -75,7 +80,13 @@ def _configure_logging() -> None:
 
 
 def setup(app: FastAPI) -> None:
+    """Configure logging; export to App Insights when a connection string is set."""
     _configure_logging()
+    if settings.APPLICATIONINSIGHTS_CONNECTION_STRING is None:
+        logging.getLogger(__name__).warning(
+            "App Insights disabled: APPLICATIONINSIGHTS_CONNECTION_STRING is not set"
+        )
+        return
     configure_azure_monitor(
         connection_string=settings.APPLICATIONINSIGHTS_CONNECTION_STRING,
         resource=_resource(),

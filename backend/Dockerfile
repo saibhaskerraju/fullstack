@@ -68,7 +68,8 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
-COPY --chown=app:app main.py settings.py telemetry.py uvicorn_config.py ./
+COPY --chown=app:app app ./app
+COPY --chown=app:app uvicorn_config.py ./
 
 USER app
 
