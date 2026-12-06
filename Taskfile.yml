@@ -119,9 +119,18 @@ tasks:
       - "{{.APP}} exec postgres sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'"
 
   db:immutable:
-    desc: "Fail if a versioned migration on the base ref was edited (task db:immutable -- origin/main)"
+    desc: "Fail if a versioned migration on the base ref was changed or deleted (task db:immutable BASE=origin/master)"
+    vars:
+      BASE: '{{.BASE | default "origin/master"}}'
     cmds:
-      - sh db/scripts/check-immutable.sh {{.CLI_ARGS}}
+      # Applied migrations are immutable: fix mistakes with a new migration.
+      # Runs in Task's own shell, so it works the same in PowerShell, cmd and bash.
+      - |
+        if git rev-parse --quiet --verify "{{.BASE}}^{commit}" > /dev/null; then
+          git diff --exit-code --name-only --diff-filter=MDR "{{.BASE}}" -- "db/migrations/V*.sql"
+        else
+          echo "db:immutable: base ref '{{.BASE}}' not found; nothing to compare"
+        fi
   # <<< layer:db
 
   # ---------------------------------------------------------------------------
@@ -246,8 +255,18 @@ tasks:
   # Template setup (removed from the app by init itself)
   # ---------------------------------------------------------------------------
   init:
-    desc: "Turn the template into an app: task init -- <name> --layers db,api,web"
+    desc: "Turn the template into an app: task init NAME=<name> LAYERS=db,api,web"
     deps: [_docker]
+    requires:
+      vars: [NAME, LAYERS]
+    vars:
+      # Linux and macOS: write files as the current user. Docker Desktop on
+      # Windows maps ownership itself and has no `id` command.
+      USER_FLAG: '{{if ne OS "windows"}}--user "$(id -u):$(id -g)"{{end}}'
     cmds:
-      - docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/w" -w /w python:3.12-slim python scripts/init.py {{.CLI_ARGS}} --template-commit "$(git rev-parse HEAD)"
+      - >-
+        docker run --rm {{.USER_FLAG}}
+        --mount "type=bind,source={{toSlash .ROOT_DIR}},target=/w" -w /w python:3.12-slim
+        python scripts/init.py "{{.NAME}}" --layers "{{.LAYERS}}"
+        --template-commit "$(git rev-parse HEAD)"
   # <<< layer:template

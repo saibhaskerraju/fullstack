@@ -87,16 +87,22 @@ An app keeps only the **layers** it needs (`db`, `api`, `web`); see
   - macOS: `brew install go-task`
   - Linux: `sh -c "$(curl -sL https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin`
 - `pre-commit`: `uv tool install pre-commit` or `pipx install pre-commit`
+  (Windows: `winget install astral-sh.uv`, then `uv tool install pre-commit`)
 - VS Code with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension, only if you want to use the dev containers
 
 Run `task doctor` to confirm.
+
+Every command in this README works the same in PowerShell, cmd and bash: Task
+runs its commands in its own shell, and everything else runs in Docker.
 
 <!-- >>> layer:template -->
 ## Starting an app
 
 ```bash
-task init -- <app-name> --layers db,api,web
+task init NAME=<app-name> "LAYERS=db,api,web"
 ```
+
+Quote `LAYERS=...`: PowerShell would otherwise split it at the commas.
 
 Allowed layer sets: `db`, `api`, `db,api`, `web`, `web,api`, `db,api,web`
 (`web,db` is refused: the browser reaches data only through the API).

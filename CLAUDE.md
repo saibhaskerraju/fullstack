@@ -7,7 +7,7 @@ improvising.
 
 ## Layers
 <!-- >>> layer:template -->
-This template has three layers. `task init -- <name> --layers db,api,web`
+This template has three layers. `task init NAME=<name> "LAYERS=db,api,web"`
 keeps only the layers an app needs and records them in `factory.json`.
 <!-- <<< layer:template -->
 

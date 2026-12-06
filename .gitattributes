@@ -1,1 +1,7 @@
-*.sh text eol=lf
+# LF everywhere, on every OS. Files are read by Linux containers and checked by
+# formatters that expect LF; CRLF checkouts on Windows would fail every check.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.jpg binary
+*.woff2 binary
