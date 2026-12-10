@@ -6,6 +6,8 @@ import prettier from "eslint-config-prettier/flat";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // The pre-commit hook runs ESLint from the repo root; point Next's rules at this folder.
+  { settings: { next: { rootDir: import.meta.dirname } } },
   {
     files: ["**/*.{ts,tsx,mts}"],
     rules: {
@@ -27,7 +29,7 @@ const eslintConfig = defineConfig([
   // (eslint/postcss config) is exempt because those tools require JS configs.
   {
     files: ["**/*.{js,jsx,cjs,mjs}"],
-    ignores: ["*.config.mjs"],
+    ignores: ["**/*.config.mjs"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -42,11 +44,11 @@ const eslintConfig = defineConfig([
   // Must be last: disables ESLint rules that conflict with Prettier.
   prettier,
   globalIgnores([
-    ".next/**",
-    "out/**",
-    "build/**",
-    "coverage/**",
-    "next-env.d.ts",
+    "**/.next/**",
+    "**/out/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/next-env.d.ts",
   ]),
 ]);
 

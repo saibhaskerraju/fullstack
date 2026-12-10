@@ -152,6 +152,11 @@ def write_manifest(root: Path, name: str, layers: set[str], commit: str) -> None
     (root / "factory.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
+def end_with_one_newline(text: str) -> str:
+    """Removing a block at the end of a file leaves blank lines; keep exactly one newline."""
+    return text.rstrip("\n") + "\n" if text.strip() else text
+
+
 def init(root: Path, name: str, layers: set[str], commit: str) -> None:
     """Apply the whole transformation to the repo at root."""
     if (root / "factory.json").exists():
@@ -162,6 +167,7 @@ def init(root: Path, name: str, layers: set[str], commit: str) -> None:
         original = path.read_text(encoding="utf-8")
         updated = rename(strip_layers(original, removed), name)
         if updated != original:
+            updated = end_with_one_newline(updated)
             path.write_text(updated, encoding="utf-8")
     write_manifest(root, name, layers, commit)
 

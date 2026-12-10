@@ -35,6 +35,11 @@ extend-exclude = [".venv"]
 select = ["E", "F", "I", "B", "UP"]
 ignore = []
 
+[tool.ruff.lint.isort]
+# Stated explicitly: the pre-commit hook runs ruff from the repo root, where
+# ruff cannot discover that `app` is this project's own package.
+known-first-party = ["app"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"

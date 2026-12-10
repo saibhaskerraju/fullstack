@@ -86,6 +86,20 @@ def test_init_keeps_only_the_requested_layers(
     assert "fullstack" not in text
 
 
+@pytest.mark.parametrize("layers", ["db,api,web", "api,web", "db,api", "api", "web", "db"])
+def test_init_leaves_files_ending_in_one_newline(repo: Path, layers: str) -> None:
+    init.main(["my-app", "--layers", layers, "--root", str(repo)])
+
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=TEMPLATE, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    for path in init.text_files(repo):
+        if path.relative_to(repo).as_posix() not in tracked:
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert not text or (text.endswith("\n") and not text.endswith("\n\n")), path
+
+
 def test_init_writes_manifest(repo: Path) -> None:
     init.main(["my-app", "--layers", "web,api", "--root", str(repo)])
 
