@@ -103,6 +103,8 @@ task init NAME=<app-name> "LAYERS=db,api,web"
 ```
 
 Quote `LAYERS=...`: PowerShell would otherwise split it at the commas.
+Then, for an app with an `api` layer, `task contract:update`; and in every
+case commit the result, because `task verify` compares generated files with git.
 
 Allowed layer sets: `db`, `api`, `db,api`, `web`, `web,api`, `db,api,web`
 (`web,db` is refused: the browser reaches data only through the API).

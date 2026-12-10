@@ -153,7 +153,7 @@ def write_manifest(root: Path, name: str, layers: set[str], commit: str) -> None
 
 
 def end_with_one_newline(text: str) -> str:
-    """Removing a block at the end of a file leaves blank lines; keep exactly one newline."""
+    """Drop the blank lines a removed final block leaves; end in one newline."""
     return text.rstrip("\n") + "\n" if text.strip() else text
 
 
@@ -172,6 +172,12 @@ def init(root: Path, name: str, layers: set[str], commit: str) -> None:
     write_manifest(root, name, layers, commit)
 
 
+def next_steps(layers: set[str]) -> list[str]:
+    """What to run after init; task verify compares generated files with git."""
+    steps = ["task contract:update"] if "api" in layers else []
+    return [*steps, 'git add -A; git commit -m "chore: initialise the app"']
+
+
 def main(argv: list[str]) -> int:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -186,9 +192,9 @@ def main(argv: list[str]) -> int:
     except InitError as error:
         print(f"init: {error}", file=sys.stderr)
         return 2
-    print(f"Initialised {args.name} with layers: {', '.join(sorted(layers))}")
-    if "api" in layers:
-        print("Next: task contract:update  (refresh the API contract for these layers)")
+    print(f"Initialised {args.name} with layers: {', '.join(sorted(layers))}. Next:")
+    for n, step in enumerate(next_steps(layers), 1):
+        print(f"  {n}. {step}")
     return 0
 
 

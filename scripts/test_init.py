@@ -86,7 +86,9 @@ def test_init_keeps_only_the_requested_layers(
     assert "fullstack" not in text
 
 
-@pytest.mark.parametrize("layers", ["db,api,web", "api,web", "db,api", "api", "web", "db"])
+@pytest.mark.parametrize(
+    "layers", ["db,api,web", "api,web", "db,api", "api", "web", "db"]
+)
 def test_init_leaves_files_ending_in_one_newline(repo: Path, layers: str) -> None:
     init.main(["my-app", "--layers", layers, "--root", str(repo)])
 
