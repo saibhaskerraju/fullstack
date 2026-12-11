@@ -9,3 +9,11 @@ Dockerfile
 .dockerignore
 .env
 .env.local
+# Tests never ship: the production build type-checks every file it is given,
+# and test files need the test setup, which is not part of the app.
+**/*.test.ts
+**/*.test.tsx
+e2e
+vitest.config.mts
+vitest.setup.ts
+playwright.config.ts
