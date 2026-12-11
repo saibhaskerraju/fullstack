@@ -1,20 +1,25 @@
 [project]
-name = "fastapi-template"
+name = "fullstack-backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "FastAPI backend"
 authors = [{ name = "Bhasker", email = "saibhaskerraju@outlook.com" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "azure-monitor-opentelemetry>=1.8.11",
     "fastapi==0.141.1",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.38.0,<0.39",
 ]
 
 [dependency-groups]
 dev = [
     "ruff>=0.14.3,<0.15",
-    "mypy>=1.14,<2",
     "bandit>=1.8,<2",
+    "ty>=1.2.0",
+    "pytest>=9.2.0",
+    "pip-audit>=2.10.1",
 ]
 
 [tool.uv]
@@ -30,14 +35,24 @@ extend-exclude = [".venv"]
 select = ["E", "F", "I", "B", "UP"]
 ignore = []
 
+[tool.ruff.lint.isort]
+# Stated explicitly: the pre-commit hook runs ruff from the repo root, where
+# ruff cannot discover that `app` is this project's own package.
+known-first-party = ["app"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 
-[tool.mypy]
-python_version = "3.12"
-ignore_missing_imports = true
-exclude = ["^\\.venv/"]
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.rules]
+all = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
 
 [tool.bandit]
-exclude_dirs = [".venv"]
+exclude_dirs = [".venv", "tests"]

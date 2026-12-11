@@ -1,4 +1,7 @@
+# Dev-container and tooling images (dev stage of each Dockerfile). Also used by
+# pre-commit hooks and by compose.test.yml.
 services:
+  # >>> layer:api
   fastapi:
     build:
       context: backend/.
@@ -10,6 +13,8 @@ services:
     volumes:
       - .:/workspace:cached
     command: sleep infinity
+  # <<< layer:api
+  # >>> layer:web
   frontend:
     build:
       context: frontend/.
@@ -21,3 +26,4 @@ services:
     volumes:
       - .:/workspace:cached
     command: sleep infinity
+  # <<< layer:web

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help run build lint lint-fix format format-check typecheck check
+.PHONY: help run build lint lint-fix format format-check typecheck test check
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -25,5 +25,8 @@ format-check: ## Prettier check
 
 typecheck: ## tsc --noEmit
 	npm run typecheck
+
+test: ## Vitest
+	npm test
 
 check: lint format-check typecheck ## Run all read-only checks

@@ -1,0 +1,53 @@
+# Runs `task verify`, the definition of done, on every pull request.
+# Checks only: no agent runs here.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # db:immutable compares migrations with origin/master
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install Task and pre-commit
+        run: uv tool install go-task-bin && uv tool install pre-commit
+
+      - name: Create .env.local files from the templates
+        run: task env:local
+
+      - name: Lint, format, type and security checks
+        run: task check
+
+      - name: Unit and integration tests
+        run: task test
+
+      # >>> layer:api
+      - name: API contract is up to date
+        run: task contract
+      # <<< layer:api
+
+      # >>> layer:web
+      - name: End-to-end tests
+        run: task e2e
+      # <<< layer:web
+
+      # >>> layer:template
+      - name: Template init script
+        run: uvx pytest -q scripts/test_init.py
+      # <<< layer:template

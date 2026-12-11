@@ -1,53 +1,82 @@
 # fullstack
 
-A production-shaped template for a **full-stack application**: FastAPI backend,
-Next.js 16 frontend, and end-to-end distributed tracing into Azure
-Application Insights. Everything — runtime, dev containers, linters, formatters,
-security scanners — runs in Docker. The host needs Docker and
-[Task](https://taskfile.dev), nothing else.
+A production-shaped template for **full-stack applications**: Postgres with
+Flyway migrations, a FastAPI backend, a Next.js 16 frontend, and end-to-end
+distributed tracing into Azure Application Insights. Everything (runtime, dev
+containers, linters, tests, security scanners) runs in Docker. The host needs
+Docker, [Task](https://taskfile.dev) and pre-commit, nothing else.
+
+<!-- >>> layer:template -->
+It is the base that apps are built from, by people or by a software factory.
+An app keeps only the **layers** it needs (`db`, `api`, `web`); see
+[Starting an app](#starting-an-app).
+<!-- <<< layer:template -->
 
 ## Features
 
 **Runtime**
 
-- Two-service Compose stack (`compose.yml`): FastAPI + Next.js, each with a healthcheck and ordered startup
+<!-- >>> layer:db -->
+- Postgres 18 in `compose.yml`; a one-shot `flyway` service applies the SQL
+  migrations in `db/` once Postgres is healthy, and the backend starts after it
+<!-- <<< layer:db -->
+- Compose stack with healthchecks and ordered startup; ports and project name
+  overridable, so several stacks can run side by side
 - Multi-stage Dockerfiles: pinned base images, non-root runtime user, Next.js standalone output
+<!-- >>> layer:api -->
 - Next.js proxies `/api/*` to the backend, so the browser only ever talks same-origin and W3C trace headers survive the hop
+<!-- <<< layer:api -->
 - Runtime configuration: secrets come from `.env.local` at container start, never baked into images
+
+**Standards** (the full list is in [`CLAUDE.md`](CLAUDE.md) and `decision/`)
+
+<!-- >>> layer:db -->
+- Flyway Community, forward-only, immutable SQL migrations; uuid keys,
+  `created_at`/`updated_at` with a trigger ([ADR-002](decision/002-database-postgres-flyway-sqlalchemy.md))
+<!-- <<< layer:db -->
+<!-- >>> layer:api -->
+- Async SQLAlchemy 2 + psycopg 3, router → service → repository layout,
+  RFC 9457 problem-details errors, `/api/v1` routes, `Page[T]` pagination,
+  `snake_case` JSON ([ADR-005](decision/005-api-conventions.md))
+- OpenAPI contract in `contract/openapi.json`; frontend types generated from it
+<!-- <<< layer:api -->
+<!-- >>> layer:web -->
+- Client-side rendering only, TanStack Query + axios, Tailwind CSS v4 and
+  shadcn/ui, react-hook-form + zod ([ADR-003](decision/003-client-side-rendering.md))
+<!-- <<< layer:web -->
 
 **Observability**
 
 - Azure Monitor OpenTelemetry on the backend, Application Insights JS SDK in the browser
+- Telemetry is optional: without `APPLICATIONINSIGHTS_CONNECTION_STRING` nothing is exported, and the code stays in place for whoever adds it later
 - One `operation_Id` from page view → browser fetch → FastAPI request → log lines, across both services ([ADR-001](decision/001-distributed-tracing-app-insights.md))
-- Service identity (`cloud_RoleName`, `cloud_RoleInstance`, `deployment.environment`) driven by `OTEL_*` env vars
 - `[Frontend]` / `[Backend]` log lines exported to the `traces` table; logs carry sizes and timings, never user content
-
-**Developer experience**
-
-- VS Code dev containers for backend and frontend with curated extensions and format-on-save
-- `Taskfile.yml` at the root for the cross-platform commands; `make` inside each service
-- Bruno API collection (`bruno/`)
-- Architecture decision records in `decision/`
 - Azure MCP server (`compose.azure-mcp.yml`) so any MCP-capable editor can query your Azure resources and App Insights telemetry read-only
 
-**Code quality and security gates**
+**Quality gates** ([ADR-004](decision/004-quality-tooling.md))
+
+`task verify` is the definition of done, locally and in CI (`.github/workflows/ci.yml`).
 
 | Scope | Tool | Checks |
 |---|---|---|
+<!-- >>> layer:db -->
+| Database | Flyway | migrations apply to an empty Postgres; applied migrations never change |
+<!-- <<< layer:db -->
+<!-- >>> layer:api -->
 | Backend | ruff | lint (`E F I B UP`) and format |
-| Backend | mypy | static types |
+| Backend | ty | static types, every rule an error |
 | Backend | bandit | Python security anti-patterns |
-| Frontend | ESLint 9 (flat config) | `next/core-web-vitals`, `next/typescript`, inline type imports, TypeScript-only source rule |
-| Frontend | Prettier | formatting |
-| Frontend | `tsc --noEmit` | types |
-| Frontend | semgrep `p/typescript` | security patterns |
-| Frontend | npm audit | high-severity dependency CVEs |
+| Backend | pytest + httpx | unit and API tests, database tests against a migrated Postgres, schema drift test |
+| API | contract check | `contract/openapi.json` and generated frontend types are current |
+<!-- <<< layer:api -->
+<!-- >>> layer:web -->
+| Frontend | ESLint 9, Prettier, `tsc` | lint, formatting, types |
+| Frontend | semgrep `p/typescript`, npm audit | security patterns, high-severity dependency CVEs |
+| Frontend | Vitest + Testing Library | component and unit tests, client-side rendering rule |
+| Frontend | Playwright | end-to-end tests against the running stack |
+<!-- <<< layer:web -->
 | Dockerfiles | hadolint | Dockerfile best practices |
-| Repo | gitleaks | committed secrets |
-| Repo | pre-commit-hooks | whitespace, EOF, YAML/JSON/TOML validity, merge markers, large files |
-
-All of these run as pre-commit hooks inside Docker images, and the backend/frontend
-ones are also exposed as `make check` in each service.
+| Repo | gitleaks, pre-commit-hooks | committed secrets, whitespace, YAML/JSON/TOML validity, merge markers, large files |
 
 ## Prerequisites
 
@@ -57,23 +86,43 @@ ones are also exposed as `make check` in each service.
   - Windows: `winget install Task.Task`
   - macOS: `brew install go-task`
   - Linux: `sh -c "$(curl -sL https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin`
-- `pre-commit` only if you commit from this machine: `uv tool install pre-commit` or `pipx install pre-commit`
-  (requires [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io) on the host)
+- `pre-commit`: `uv tool install pre-commit` or `pipx install pre-commit`
+  (Windows: `winget install astral-sh.uv`, then `uv tool install pre-commit`)
 - VS Code with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension, only if you want to use the dev containers
 
 Run `task doctor` to confirm.
 
+Every command in this README works the same in PowerShell, cmd and bash: Task
+runs its commands in its own shell, and everything else runs in Docker.
+
+<!-- >>> layer:template -->
+## Starting an app
+
+```bash
+task init NAME=<app-name> "LAYERS=db,api,web"
+```
+
+Quote `LAYERS=...`: PowerShell would otherwise split it at the commas.
+Then, for an app with an `api` layer, `task contract:update`; and in every
+case commit the result, because `task verify` compares generated files with git.
+
+Allowed layer sets: `db`, `api`, `db,api`, `web`, `web,api`, `db,api,web`
+(`web,db` is refused: the browser reaches data only through the API).
+`init` removes the folders, compose services, tasks, hooks, CI steps and docs of
+unused layers, renames `fullstack` to the app name, writes `factory.json`
+(name, layers, template commit) and removes itself. If the app has an `api`
+layer, run `task contract:update` afterwards. `azure-mcp/` and the telemetry
+code are always kept.
+<!-- <<< layer:template -->
+
 ## Quick start
 
-1. Create the local env files from the tracked templates:
+1. Create the local env files from the tracked templates, then edit them
+   (database password; App Insights connection string if you want telemetry):
 
    ```bash
-   cp backend/.env backend/.env.local
-   cp frontend/.env frontend/.env.local
+   task env:local
    ```
-
-   Fill in `APPLICATIONINSIGHTS_CONNECTION_STRING` in both (same App Insights
-   resource, otherwise traces will not correlate). `.env.local` is gitignored.
 
 2. Build and start:
 
@@ -83,8 +132,15 @@ Run `task doctor` to confirm.
 
 3. Open:
 
+<!-- >>> layer:web -->
    - Frontend: http://localhost:3000
+<!-- <<< layer:web -->
+<!-- >>> layer:api -->
    - Backend OpenAPI: http://localhost:8000/docs
+<!-- <<< layer:api -->
+<!-- >>> layer:db -->
+   - Postgres: `localhost:5432` (`task db:psql`)
+<!-- <<< layer:db -->
 
 Stop with `task down`.
 
@@ -92,87 +148,77 @@ Stop with `task down`.
 
 ```
 .
-├── backend/                 FastAPI service (Python 3.12, uv)
-│   ├── main.py              routes under /api
-│   ├── telemetry.py         Azure Monitor / OpenTelemetry setup
-│   ├── settings.py          env-driven settings, fail fast when missing
-│   ├── Dockerfile           stages: base → build → dev / runtime
-│   ├── makefile             run · lint · format · typecheck · security · check
-│   └── .env                 tracked template → copy to .env.local
-├── frontend/                Next.js 16 app (Node 22)
-│   ├── app/                 routes, /config endpoint
-│   ├── components/          app-insights-provider
-│   ├── lib/                 api client, logger
-│   ├── proxy.ts             /api/* → BACKEND_BASEURL
-│   ├── eslint.config.mjs    flat config
-│   ├── makefile             run · build · lint · format · typecheck · check
-│   └── .env                 tracked template → copy to .env.local
-├── .devcontainer/           backend/ and frontend/ dev containers
-├── azure-mcp/               Azure MCP server docs, env template, smoke-test script
+<!-- >>> layer:db -->
+├── db/                      Flyway migrations (own image), seed data, checks
+<!-- <<< layer:db -->
+<!-- >>> layer:api -->
+├── backend/                 FastAPI service (Python 3.12, uv): app/, tests/
+├── contract/openapi.json    API contract exported from the backend
 ├── bruno/                   API collection
+<!-- <<< layer:api -->
+<!-- >>> layer:web -->
+├── frontend/                Next.js 16 app (Node 22): app/, components/, lib/, e2e/
+<!-- <<< layer:web -->
+├── azure-mcp/               Azure MCP server docs, env template, smoke-test script
 ├── decision/                architecture decision records
-├── compose.yml              production-shaped stack (project fullstack-app)
-├── compose-container.yml    dev-container / hook images (project fullstack)
+├── compose.yml              the stack (project fullstack-app)
+├── compose.test.yml         test database and test runners (project fullstack-test)
+├── compose-container.yml    dev-container / hook images
 ├── compose.azure-mcp.yml    Azure MCP server
 ├── Taskfile.yml             root commands
+├── CLAUDE.md                project standards (each layer folder has its own)
 └── .pre-commit-config.yaml  all gates, Docker-based
 ```
 
 ## Commands
 
-Root commands live in `Taskfile.yml`; run `task --list`. Each one checks that
-Docker is installed and running before doing anything.
+Run `task --list`. Every command runs in Docker.
 
-| Command | Runs | Purpose |
-|---|---|---|
-| `task up` | `docker compose up --build` | Build production images and start the stack |
-| `task down` | `docker compose down` | Stop and remove the stack |
-| `task logs [-- svc]` | `docker compose logs -f` | Tail logs, optionally for `fastapi` or `frontend` |
-| `task ps` | `docker compose ps` | Containers and health |
-| `task build-dev` | `docker compose -f compose-container.yml build` | Rebuild the `*-dev` images used by dev containers and pre-commit hooks. Needed after changing `pyproject.toml`/`uv.lock`, `package.json`/`package-lock.json` or a Dockerfile `dev` stage |
-| `task mcp:up` | `docker compose -f compose.azure-mcp.yml up -d` | Start the Azure MCP server on `127.0.0.1:8080`; requires `azure-mcp/.env.local` |
-| `task mcp:down` | `docker compose -f compose.azure-mcp.yml down` | Stop it |
-| `task mcp:logs` | `docker compose -f compose.azure-mcp.yml logs -f` | Tail its logs |
-| `task precommit:install` | `pre-commit install` + `task build-dev` | One-time per clone |
-| `task precommit:run` | `pre-commit run --all-files` | Every gate against the whole repo |
-| `task doctor` | — | Verify host prerequisites |
+| Command | Purpose |
+|---|---|
+| `task verify` | Every gate: `check`, `test`, `contract`, `e2e` (the definition of done) |
+| `task check` | pre-commit gates on all files |
+| `task test` | Each layer's tests; backend tests run against a fresh Flyway-migrated Postgres |
+| `task contract` / `task contract:update` | Check / regenerate `contract/openapi.json` and the frontend types |
+| `task e2e` | Start the stack and run Playwright against it |
+| `task up` / `task up:detached` / `task down` | Start (foreground / background, waits until healthy) and stop the stack |
+| `task logs [-- svc]` / `task ps` | Logs and container status |
+| `task db:migrate` / `task db:info` / `task db:psql` | Apply migrations, show their status, open psql |
+| `task db:immutable [-- <ref>]` | Fail if a versioned migration on the base ref changed |
+| `task env:local` | Create missing `.env.local` files from the templates |
+| `task build-dev` | Rebuild the dev-container, hook and test images (after dependency changes) |
+| `task precommit:install` / `task precommit:run` | Enable / run the git hook |
+| `task mcp:up` / `task mcp:down` / `task mcp:logs` | Azure MCP server |
+| `task doctor` | Verify host prerequisites |
 
-Inside a dev container, each service has a `makefile`; `make` lists the targets
-and `make check` runs every read-only gate. See [`backend/README.md`](backend/README.md)
-and [`frontend/README.md`](frontend/README.md).
+Running several stacks at once (for example one per factory job): set
+`APP_PROJECT`, `TEST_PROJECT`, `POSTGRES_PORT`, `API_PORT` and `WEB_PORT` in
+the environment.
 
 ## Development
 
 ### Dev containers
 
 Open the repo in VS Code and choose **Dev Containers: Reopen in Container**,
-then pick `fullstack-backend` or `fullstack-frontend`. Both use the `dev` stage
-of the service Dockerfile via `compose-container.yml`, mount the repo at
+then pick the backend or frontend container. Both use the `dev` stage of the
+service Dockerfile via `compose-container.yml`, mount the repo at
 `/workspace`, and come with the language extensions, linters and
-format-on-save configured. The same images back the pre-commit hooks, so what
-the editor shows is what the hook enforces.
+format-on-save configured. The same images back the pre-commit hooks and the
+tests, so what the editor shows is what the gates enforce.
 
 ### Adding dependencies
 
 - Backend: `uv add <pkg>` / `uv add --dev <pkg>` inside the dev container, then `task build-dev`.
 - Frontend: `npm install <pkg>` inside the dev container, then `task build-dev`.
 
-Prefer versions that have been published for at least a week. The
-`build-tool-images` hook rebuilds the images automatically when a lockfile
-changes in a commit.
+Prefer versions that have been published for at least a week.
 
 ### Pre-commit
-
-Hooks are defined in `.pre-commit-config.yaml` and run inside Docker, so Docker
-Desktop must be running when you commit.
 
 ```bash
 task precommit:install   # once per clone
 task precommit:run       # whole repo
 ```
-
-Bypass one commit with `git commit --no-verify`, or one hook with
-`SKIP=<hook-id> git commit`.
 
 ## Observability
 
@@ -210,30 +256,25 @@ read metrics and run KQL against App Insights, read-only, authenticated as a
 service principal. Setup, required RBAC roles and a smoke test are in
 [`azure-mcp/README.md`](azure-mcp/README.md).
 
-## Using this repository as a template
+## Not included (yet)
 
-1. Rename `fullstack`: `name:` and `container_name`/`image` in `compose.yml`,
-   image names in `compose-container.yml`, devcontainer `name`s, the
-   `fullstack-*-dev` entries in `.pre-commit-config.yaml`, `OTEL_SERVICE_NAMESPACE`
-   in both `.env` files, and `name` in `frontend/package.json`.
-2. Grow the backend API in `backend/main.py`; add `tracer.start_as_current_span`
-   around expensive stages (see ADR-001).
-3. Create an Application Insights resource and set the connection string, or
-   remove the telemetry setup if you do not want it.
-4. Decide whether to keep `decision/001` (tracing); add your own as
-   `decision/NNN-<slug>.md` in the same format.
-5. Swap the `LICENSE` if the Unlicense is not what you want.
-
-### Deliberately not included (yet)
-
-- CI workflows — the gates exist as pre-commit hooks; wiring them into GitHub
-  Actions is a `pre-commit run --all-files` job away.
-- Automated tests on either side.
-- Authentication or rate limiting on the backend API.
+- Authentication, authorisation and rate limiting. Do not expose an app built
+  from this template publicly until an auth decision is recorded.
+- Deployment.
 
 ## Decision records
 
-- [001 — Distributed tracing with Application Insights](decision/001-distributed-tracing-app-insights.md): W3C propagation, OTel identity variables, correlation ID semantics, auto vs manual spans.
+- [001: Distributed tracing with Application Insights](decision/001-distributed-tracing-app-insights.md)
+<!-- >>> layer:db -->
+- [002: Postgres schema owned by Flyway, accessed with async SQLAlchemy](decision/002-database-postgres-flyway-sqlalchemy.md)
+<!-- <<< layer:db -->
+<!-- >>> layer:web -->
+- [003: Client-side rendering in Next.js](decision/003-client-side-rendering.md)
+<!-- <<< layer:web -->
+- [004: Quality tooling and the definition of done](decision/004-quality-tooling.md)
+<!-- >>> layer:api -->
+- [005: HTTP API conventions](decision/005-api-conventions.md)
+<!-- <<< layer:api -->
 
 ## Contributing and security
 

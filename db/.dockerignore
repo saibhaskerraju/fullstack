@@ -1,0 +1,5 @@
+*.md
+.env
+.env.local
+Dockerfile*
+scripts

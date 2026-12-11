@@ -3,14 +3,14 @@
 # `make run` sources .env.local in the shell (not via Make `include`) so quoted values parse correctly.
 ENV_FILE ?= .env.local
 
-.PHONY: help run lint format typecheck security check
+.PHONY: help run lint format typecheck security audit test openapi check
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 run: ## Start FastAPI with hot reload (env from .env.local; HOST/PORT default 0.0.0.0:8000)
 	@set -a; [ -f "$(ENV_FILE)" ] && . "./$(ENV_FILE)"; set +a; \
-	exec uvicorn main:app --reload --host "$${HOST:-0.0.0.0}" --port "$${PORT:-8000}"
+	exec uvicorn app.main:app --reload --host "$${HOST:-0.0.0.0}" --port "$${PORT:-8000}"
 
 lint: ## Ruff check (read-only)
 	ruff check --no-fix .
@@ -19,11 +19,20 @@ format: ## Ruff autofix + format (rewrites files)
 	ruff check --fix .
 	ruff format .
 
-typecheck: ## mypy
-	mypy .
+typecheck: ## ty
+	ty check
 
 security: ## bandit
 	bandit -q -c pyproject.toml -r .
+
+audit: ## pip-audit of the runtime dependencies (needs network)
+	uv export --no-dev --format requirements-txt --quiet | pip-audit --disable-pip --requirement /dev/stdin
+
+test: ## pytest (needs DATABASE_URL pointing at a Flyway-migrated database)
+	pytest
+
+openapi: ## Write contract/openapi.json from the app
+	python scripts/export_openapi.py
 
 check: lint typecheck security ## Run all read-only checks
 	ruff format --check .

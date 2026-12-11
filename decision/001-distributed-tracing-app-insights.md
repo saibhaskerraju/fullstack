@@ -111,7 +111,7 @@ changing how `operation_Id` is assigned.
 
 ### Two layers: auto-instrumentation and manual spans
 
-`backend/telemetry.py` is deliberately limited to the **foundation** — the
+`backend/app/telemetry.py` is deliberately limited to the **foundation** — the
 things that must be correct once and should never be hand-written per
 endpoint:
 
@@ -263,8 +263,8 @@ Negative / limitations:
 
 ## Related
 
-- `backend/telemetry.py`, `backend/settings.py`
+- `backend/app/telemetry.py`, `backend/app/settings.py`
 - `frontend/components/app-insights-provider.tsx`, `frontend/app/config/route.ts`,
-  `frontend/lib/log.ts`, `frontend/lib/api.ts`
+  `frontend/lib/log.ts`, `frontend/lib/api/`
 - `compose.azure-mcp.yml` — Azure MCP Server used to query this telemetry
   (`monitor_resource_log_query`) from editors.

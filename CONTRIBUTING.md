@@ -22,12 +22,14 @@
 
 ## Code conventions
 
-- Backend: ruff (`E F I B UP`), ruff format, mypy, bandit — configured in
+- Backend: ruff (`E F I B UP`), ruff format, ty, bandit, pip-audit — configured in
   `backend/pyproject.toml`. Log through `logging`; the `[Backend]` prefix is
   applied automatically.
 - Frontend: TypeScript only (JavaScript source files fail lint), inline `type`
   imports, Prettier formatting. Log through `lib/log.ts`, never `console.*`
   directly, so lines reach Application Insights with the `[Frontend]` prefix.
+- Standards: follow `CLAUDE.md` (root and per layer) and the decision records;
+  `task verify` must pass before a change is done.
 - Telemetry: log sizes, counts, durations and status — never user content. Recording content requires its own ADR.
 - Secrets live only in `.env.local` files (gitignored). The `gitleaks` hook
   rejects commits that contain them.

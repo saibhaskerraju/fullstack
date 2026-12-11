@@ -1,5 +1,18 @@
 version: "3"
 
+# >>> layer:template
+# Layer blocks are removed by `task init` when an app does not use that layer.
+# <<< layer:template
+# Parallel stacks (one per factory job): set APP_PROJECT and
+# TEST_PROJECT, plus POSTGRES_PORT / API_PORT / WEB_PORT, in the environment.
+
+vars:
+  APP_PROJECT: '{{.APP_PROJECT | default "fullstack-app"}}'
+  TEST_PROJECT: '{{.TEST_PROJECT | default "fullstack-test"}}'
+  APP: docker compose -p {{.APP_PROJECT}}
+  TEST: docker compose -p {{.TEST_PROJECT}} -f compose.test.yml
+  DEV: docker compose -f compose-container.yml
+
 tasks:
   help:
     desc: Show available tasks and usage
@@ -37,44 +50,185 @@ tasks:
     cmds:
       - echo "All prerequisites OK"
 
+  env:local:
+    desc: Create missing .env.local files from the tracked .env templates (never overwrites)
+    cmds:
+      # >>> layer:db
+      - test -f db/.env.local || cp db/.env db/.env.local
+      # <<< layer:db
+      # >>> layer:api
+      - test -f backend/.env.local || cp backend/.env backend/.env.local
+      # <<< layer:api
+      # >>> layer:web
+      - test -f frontend/.env.local || cp frontend/.env frontend/.env.local
+      # <<< layer:web
+
   # ---------------------------------------------------------------------------
   # Application stack (compose.yml)
   # ---------------------------------------------------------------------------
   up:
-    desc: Build and start the full stack (backend :8000, frontend :3000)
+    desc: Build and start the stack in the foreground
     deps: [_docker]
     cmds:
-      - docker compose up --build
+      - "{{.APP}} up --build"
+
+  up:detached:
+    desc: Build and start the stack in the background and wait until it is healthy
+    deps: [_docker]
+    cmds:
+      - "{{.APP}} up --build --detach --wait"
 
   down:
-    desc: Stop and remove the stack
+    desc: Stop and remove the stack (keeps the database volume)
     deps: [_docker]
     cmds:
-      - docker compose down
+      - "{{.APP}} down"
 
   logs:
-    desc: "Tail logs; optionally one service: task logs -- fastapi | frontend"
+    desc: "Tail logs; optionally one service: task logs -- fastapi | frontend | postgres"
     deps: [_docker]
     cmds:
-      - docker compose logs -f {{.CLI_ARGS}}
+      - "{{.APP}} logs -f {{.CLI_ARGS}}"
 
   ps:
     desc: Show running stack containers
     deps: [_docker]
     cmds:
-      - docker compose ps
+      - "{{.APP}} ps"
 
+  # >>> layer:db
   # ---------------------------------------------------------------------------
-  # Dev-container / pre-commit hook images (compose-container.yml)
+  # Database (db/, Flyway)
   # ---------------------------------------------------------------------------
-  build-dev:
-    desc: Rebuild the dev-container and pre-commit hook images
+  db:migrate:
+    desc: Apply pending Flyway migrations to the stack's database
     deps: [_docker]
     cmds:
-      - docker compose -f compose-container.yml build
+      - "{{.APP}} run --rm --build flyway migrate"
+
+  db:info:
+    desc: Show Flyway migration status for the stack's database
+    deps: [_docker]
+    cmds:
+      - "{{.APP}} run --rm --build flyway info"
+
+  db:psql:
+    desc: Open psql in the stack's database
+    deps: [_docker]
+    cmds:
+      - "{{.APP}} exec postgres sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'"
+
+  db:immutable:
+    desc: "Fail if a versioned migration on the base ref was changed or deleted (task db:immutable BASE=origin/master)"
+    vars:
+      BASE: '{{.BASE | default "origin/master"}}'
+    cmds:
+      # Applied migrations are immutable: fix mistakes with a new migration.
+      # Runs in Task's own shell, so it works the same in PowerShell, cmd and bash.
+      - |
+        if git rev-parse --quiet --verify "{{.BASE}}^{commit}" > /dev/null; then
+          git diff --exit-code --name-only --diff-filter=MDR "{{.BASE}}" -- "db/migrations/V*.sql"
+        else
+          echo "db:immutable: base ref '{{.BASE}}' not found; nothing to compare"
+        fi
+  # <<< layer:db
 
   # ---------------------------------------------------------------------------
-  # Azure MCP server (compose.azure-mcp.yml) — see azure-mcp/README.md
+  # Dev-container / tooling images (compose-container.yml)
+  # ---------------------------------------------------------------------------
+  build-dev:
+    desc: Rebuild the dev-container, pre-commit hook and test images
+    deps: [_docker]
+    cmds:
+      - "{{.DEV}} build"
+
+  # ---------------------------------------------------------------------------
+  # Quality gates. `task verify` is the definition of done.
+  # ---------------------------------------------------------------------------
+  verify:
+    desc: Every gate - checks, tests, API contract and end-to-end tests
+    cmds:
+      - task: check
+      - task: test
+      # >>> layer:api
+      - task: contract
+      # <<< layer:api
+      # >>> layer:web
+      - task: e2e
+      # <<< layer:web
+
+  check:
+    desc: Lint, format, type and security checks for every layer (pre-commit)
+    deps: [_docker, _precommit]
+    cmds:
+      - pre-commit run --all-files
+      # >>> layer:db
+      - task: db:immutable
+      # <<< layer:db
+
+  test:
+    desc: Unit and integration tests for every layer, against a migrated test database
+    deps: [_docker]
+    cmds:
+      - task: build-dev
+      - defer: "{{.TEST}} down --volumes --remove-orphans"
+      # >>> layer:db
+      - "{{.TEST}} run --rm --build flyway-test"
+      # <<< layer:db
+      # >>> layer:api
+      - "{{.TEST}} run --rm api-test"
+      # <<< layer:api
+      # >>> layer:web
+      - "{{.TEST}} run --rm web-test"
+      # <<< layer:web
+
+  # >>> layer:api
+  contract:update:
+    desc: Regenerate contract/openapi.json from the backend (and the frontend's types from it)
+    deps: [_docker]
+    cmds:
+      - task: build-dev
+      - "{{.TEST}} run --rm --no-deps api-test python scripts/export_openapi.py"
+      # >>> layer:web
+      - "{{.TEST}} run --rm web-test sh -c '/app/node_modules/.bin/openapi-typescript ../contract/openapi.json -o lib/api/schema.d.ts && /app/node_modules/.bin/prettier --write lib/api/schema.d.ts'"
+      # <<< layer:web
+
+  contract:
+    desc: Fail if contract/openapi.json or the generated frontend types are out of date
+    cmds:
+      - task: contract:update
+      - git diff --exit-code -- contract/ frontend/lib/api/schema.d.ts
+  # <<< layer:api
+
+  # >>> layer:web
+  e2e:
+    desc: Start the stack and run the Playwright end-to-end tests against it
+    deps: [_docker]
+    cmds:
+      - task: env:local
+      - defer: "{{.APP}} --profile e2e down --volumes --remove-orphans"
+      - "{{.APP}} up --build --detach --wait"
+      - "{{.APP}} --profile e2e run --rm --build e2e"
+  # <<< layer:web
+
+  # ---------------------------------------------------------------------------
+  # pre-commit
+  # ---------------------------------------------------------------------------
+  precommit:install:
+    desc: Enable the git hook and build the images it needs (one-time)
+    deps: [_docker, _precommit]
+    cmds:
+      - pre-commit install
+      - task: build-dev
+
+  precommit:run:
+    desc: Run every pre-commit hook against all files
+    deps: [_docker, _precommit]
+    cmds:
+      - pre-commit run --all-files
+
+  # ---------------------------------------------------------------------------
+  # Azure MCP server (compose.azure-mcp.yml) - see azure-mcp/README.md
   # ---------------------------------------------------------------------------
   mcp:up:
     desc: Start the Azure MCP server in the background (http://localhost:8080)
@@ -97,18 +251,23 @@ tasks:
     cmds:
       - docker compose -f compose.azure-mcp.yml logs -f
 
+  # >>> layer:template
   # ---------------------------------------------------------------------------
-  # pre-commit
+  # Template setup (removed from the app by init itself)
   # ---------------------------------------------------------------------------
-  precommit:install:
-    desc: Enable the git hook and build the images it needs (one-time)
-    deps: [_docker, _precommit]
+  init:
+    desc: "Turn the template into an app: task init NAME=<name> LAYERS=db,api,web"
+    deps: [_docker]
+    requires:
+      vars: [NAME, LAYERS]
+    vars:
+      # Linux and macOS: write files as the current user. Docker Desktop on
+      # Windows maps ownership itself and has no `id` command.
+      USER_FLAG: '{{if ne OS "windows"}}--user "$(id -u):$(id -g)"{{end}}'
     cmds:
-      - pre-commit install
-      - task: build-dev
-
-  precommit:run:
-    desc: Run every pre-commit hook against all files
-    deps: [_docker, _precommit]
-    cmds:
-      - pre-commit run --all-files
+      - >-
+        docker run --rm {{.USER_FLAG}}
+        --mount "type=bind,source={{toSlash .ROOT_DIR}},target=/w" -w /w python:3.12-slim
+        python scripts/init.py "{{.NAME}}" --layers "{{.LAYERS}}"
+        --template-commit "$(git rev-parse HEAD)"
+  # <<< layer:template

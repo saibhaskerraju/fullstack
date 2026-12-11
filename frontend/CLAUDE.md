@@ -1,0 +1,38 @@
+# web layer: Next.js
+
+Read `decision/003-client-side-rendering.md` and
+`decision/001-distributed-tracing-app-insights.md`.
+
+## Rendering
+- Every `page.tsx` starts with `"use client";`. No server actions, no data
+  fetching in server components, no new route handlers (only `/config`).
+  `app/rendering.test.ts` enforces this.
+
+## Data
+- The browser calls only same-origin `/api/*` (proxied by `proxy.ts`), with
+  the axios instance in `lib/api/client.ts`.
+- One module per resource in `lib/api/<resource>.ts` exporting typed functions;
+  request/response types come from `Schemas[...]` (generated from
+  `contract/openapi.json` into `lib/api/schema.d.ts`; never edit that file).
+- Components read and write server data with TanStack Query (`useQuery`,
+  `useMutation`, invalidate the resource's query key after a write).
+- Show errors with `describeError` from `lib/api/problem.ts`.
+
+## UI
+- Tailwind CSS v4 and shadcn/ui components in `components/ui` (add more with
+  `npx shadcn@latest add <component>`). No other component library.
+- Every screen handles loading, empty, error and success states.
+- Forms: react-hook-form with a zod schema (`@hookform/resolvers/zod`).
+- Accessible by default: semantic elements, labelled inputs, keyboard usable,
+  `role="alert"` for errors.
+
+## Logging and telemetry
+Use `log` from `lib/log.ts`, never `console.*`. Never log user content.
+Keep `components/app-insights-provider.tsx` (root `CLAUDE.md`).
+
+## Tests
+- Vitest + Testing Library, next to the code: `<file>.test.ts(x)`. Mock
+  `lib/api/<resource>` modules, not axios.
+- Playwright end-to-end tests in `e2e/`, at least one per acceptance
+  criterion, title starting with the id: `test("AC2: ...", ...)`. They run
+  against the real stack with `task e2e`.
