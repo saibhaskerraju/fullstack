@@ -18,6 +18,8 @@ repos:
       - id: check-added-large-files
 
   # Everything below runs inside Docker; nothing but pre-commit itself is installed on the host.
+  # On Linux, pre-commit runs these containers as the host user, who has no home
+  # folder in the image: tools that cache get HOME=/tmp.
   - repo: local
     hooks:
       - id: build-tool-images
@@ -67,7 +69,7 @@ repos:
       - id: pip-audit
         name: pip-audit (backend)
         language: docker_image
-        entry: fullstack-backend-dev sh -c "cd backend && make audit"
+        entry: fullstack-backend-dev sh -c "cd backend && HOME=/tmp make audit"
         pass_filenames: false
         files: ^backend/(pyproject\.toml|uv\.lock)$
       # <<< layer:api
@@ -76,7 +78,7 @@ repos:
       - id: semgrep
         name: semgrep (frontend)
         language: docker_image
-        entry: semgrep/semgrep:1.177.0 semgrep --config p/typescript --error --skip-unknown-extensions
+        entry: semgrep/semgrep:1.177.0 sh -c 'HOME=/tmp exec semgrep --config p/typescript --error --skip-unknown-extensions "$@"' semgrep
         files: ^frontend/.*\.(ts|tsx|js|mjs)$
 
       - id: eslint
