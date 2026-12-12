@@ -38,15 +38,16 @@ RUN apt-get update \
     && ln -s /app/node_modules /node_modules
 
 
-# End-to-end test runner: Playwright with browsers; version matches @playwright/test.
-FROM mcr.microsoft.com/playwright:v1.65.2-noble AS e2e
-
-WORKDIR /app
-
-COPY package.json package-lock.json ./
+# End-to-end test runner. The browser comes from Playwright's own CLI, so its
+# version is taken from @playwright/test in package-lock.json and cannot drift
+# out of step with the tests. Only Chromium is installed, because
+# playwright.config.ts declares a single chromium project; an app that adds a
+# firefox or webkit project must install it here too.
+FROM base AS e2e
 
 RUN npm ci --no-audit --no-fund \
-    && ln -s /app/node_modules /node_modules
+    && ln -s /app/node_modules /node_modules \
+    && npx playwright install --with-deps chromium
 
 
 FROM node:22-bookworm-slim AS runtime
