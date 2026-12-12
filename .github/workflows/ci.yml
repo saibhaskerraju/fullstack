@@ -5,7 +5,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read
@@ -43,6 +43,16 @@ jobs:
       # <<< layer:api
 
       # >>> layer:web
+      # task e2e builds a third image on top of the frontend's. A hosted runner
+      # has roughly 14 GB free, so reclaim the toolchains this project never
+      # uses before building it.
+      - name: Free disk space for the end-to-end images
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
+            /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af
+          df -h /
+
       - name: End-to-end tests
         run: task e2e
       # <<< layer:web
