@@ -35,13 +35,17 @@ approved spec asks for it.
 ## Definition of done
 `task verify` passes. It runs:
 - `task check`: pre-commit gates (lint, format, types, security, secrets, Dockerfiles)
-- `task test`: every layer's tests, against a Flyway-migrated test database
+- `task test`: every layer's tests, against a Flyway-migrated test database, with
+  at least 80% of backend and frontend code covered
 <!-- >>> layer:api -->
 - `task contract`: `contract/openapi.json` and the generated frontend types are current
 <!-- <<< layer:api -->
 <!-- >>> layer:web -->
 - `task e2e`: Playwright against the running stack
 <!-- <<< layer:web -->
+
+Layering, function size, coverage and logging are checked by code
+(`decision/006-standards-checked-by-code.md`). Never change a limit to pass.
 
 Every acceptance criterion in a spec has at least one test that names it.
 Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,

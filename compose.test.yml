@@ -40,10 +40,11 @@ services:
       - .:/src
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
+      COVERAGE_FILE: /tmp/.coverage
       # >>> layer:db
       DATABASE_URL: postgresql+psycopg://app:test-only@postgres-test:5432/app_test
       # <<< layer:db
-    command: ["pytest", "-p", "no:cacheprovider"]
+    command: ["pytest", "-p", "no:cacheprovider", "--cov"]
     # >>> layer:db
     depends_on:
       flyway-test:
@@ -57,5 +58,9 @@ services:
     working_dir: /src/frontend
     volumes:
       - .:/src
-    command: ["/app/node_modules/.bin/vitest", "run"]
+    command:
+      - /app/node_modules/.bin/vitest
+      - run
+      - --coverage
+      - --coverage.reportsDirectory=/tmp/coverage
   # <<< layer:web

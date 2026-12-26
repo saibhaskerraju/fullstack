@@ -25,6 +25,35 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Small functions that do one thing (decision/006).
+  {
+    files: ["**/*.{ts,tsx,mts}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/components/ui/**", "**/e2e/**"],
+    rules: {
+      complexity: ["error", 10],
+      "max-lines-per-function": [
+        "error",
+        { max: 80, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  // Use `log` from lib/log.ts, which also reaches Application Insights.
+  {
+    files: ["**/*.{ts,tsx,mts}"],
+    ignores: ["**/lib/log.ts"],
+    rules: { "no-console": "error" },
+  },
+  // Components call the typed functions in lib/api, never axios itself.
+  {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/lib/api/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { name: "axios", message: "Add a function to lib/api/<resource>.ts." },
+      ],
+    },
+  },
   // TypeScript only: any JavaScript source file is an error. Only *.config.mjs
   // (eslint/postcss config) is exempt because those tools require JS configs.
   {

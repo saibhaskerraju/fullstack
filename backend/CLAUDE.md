@@ -24,7 +24,9 @@ Read `decision/005-api-conventions.md` and, if the app has a database,
   `Annotated[..., Depends(...)]`. Function names are unique: they become the
   OpenAPI `operationId`.
 - A request flows router → service → repository. Routers never touch the
-  session directly except to pass it on.
+  session directly except to pass it on. `tests/test_architecture.py` checks
+  what each layer imports; if it fails, move the code, not the rule.
+- Functions stay under 10 branches and 30 statements (ruff). No `print`.
 - Transactions: a service wraps writes in `async with session.begin():`.
 - Models use SQLAlchemy 2 typed mappings (`Mapped[...]`, `mapped_column`) and
   must match the Flyway migration exactly (the drift test enforces it). Never
@@ -43,6 +45,7 @@ Read `decision/005-api-conventions.md` and, if the app has a database,
 - Database tests use the `session` fixture from `tests/db/conftest.py`: each
   test runs in a transaction that is rolled back, against a real Postgres
   migrated by Flyway. Do not mock the database.
+- `task test` fails below 80% coverage (`pytest --cov` in the dev container).
 - Name tests `test_<what>_<condition>_<expected>`; docstring starts with the
   acceptance criterion id, e.g. `"""AC3: ..."""`.
 

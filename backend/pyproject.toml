@@ -20,6 +20,7 @@ dev = [
     "ty>=1.2.0",
     "pytest>=9.2.0",
     "pip-audit>=2.10.1",
+    "pytest-cov>=6",
 ]
 
 [tool.uv]
@@ -32,8 +33,15 @@ fix = true
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+# C90 and PLR0915 keep functions small; T20 bans print (use logging).
+select = ["E", "F", "I", "B", "UP", "C90", "PLR0915", "T20"]
 ignore = []
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 30
 
 [tool.ruff.lint.isort]
 # Stated explicitly: the pre-commit hook runs ruff from the repo root, where
@@ -53,6 +61,17 @@ all = "error"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
+
+# `task test` measures coverage (pytest --cov); a plain `pytest` does not.
+[tool.coverage.run]
+source = ["app"]
+branch = true
+omit = ["app/telemetry.py"]  # template code that no app changes
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
 
 [tool.bandit]
 exclude_dirs = [".venv", "tests"]
