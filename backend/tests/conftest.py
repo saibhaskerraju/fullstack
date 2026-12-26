@@ -5,10 +5,12 @@ from collections.abc import AsyncIterator
 
 import pytest
 
+NAMESPACE = "fullstack"
+
 os.environ.setdefault("ENV_MODE", "test")
 os.environ.setdefault("HOST", "127.0.0.1")
 os.environ.setdefault("PORT", "8000")
-os.environ.setdefault("OTEL_SERVICE_NAMESPACE", "fullstack")
+os.environ.setdefault("OTEL_SERVICE_NAMESPACE", NAMESPACE)
 os.environ.setdefault("OTEL_SERVICE_NAME", "backend-test")
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402

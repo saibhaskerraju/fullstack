@@ -2,7 +2,9 @@
 
 import {
   Card,
+  // >>> layer:api
   CardContent,
+  // <<< layer:api
   CardDescription,
   CardHeader,
   CardTitle,
@@ -11,23 +13,25 @@ import {
 import { HealthStatus } from "@/components/health-status";
 // <<< layer:api
 
+const TITLE = "Fullstack";
+
 export default function Home() {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle className="text-3xl">Fullstack</CardTitle>
+          <CardTitle className="text-3xl">{TITLE}</CardTitle>
           <CardDescription>Your app starts here.</CardDescription>
         </CardHeader>
+        {/* >>> layer:api */}
         <CardContent className="space-y-2">
-          {/* >>> layer:api */}
           <p className="text-muted-foreground">
             Response from <code>GET /api/health</code> (proxied to the FastAPI
             backend):
           </p>
           <HealthStatus />
-          {/* <<< layer:api */}
         </CardContent>
+        {/* <<< layer:api */}
       </Card>
     </main>
   );

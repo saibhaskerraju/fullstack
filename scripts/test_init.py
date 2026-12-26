@@ -134,3 +134,43 @@ def test_init_leaves_valid_compose_files(repo: Path, layers: str) -> None:
             text=True,
         )
         assert result.returncode == 0, f"{compose}: {result.stderr}"
+
+
+def _run_formatter(folder: Path, runner: str, *args: str) -> None:
+    """Run a formatter's check in folder, through npx or uvx."""
+    if shutil.which(runner) is None:
+        pytest.skip(f"{runner} not installed")
+    result = subprocess.run(
+        [str(shutil.which(runner)), *args],
+        cwd=folder,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+# The longest name allowed: inserting it must not make a line too long.
+LONG_NAME = "a-name-of-forty-characters-is-the-limit1"
+
+
+@pytest.mark.parametrize("name", ["my-app", LONG_NAME])
+@pytest.mark.parametrize("layers", ["db,api,web", "api,web", "web"])
+def test_init_leaves_a_formatted_frontend(repo: Path, layers: str, name: str) -> None:
+    init.main([name, "--layers", layers, "--root", str(repo)])
+    package = json.loads((repo / "frontend/package.json").read_text())
+    prettier = f"prettier@{package['devDependencies']['prettier']}"
+
+    _run_formatter(repo / "frontend", "npx", "--yes", prettier, "--check", ".")
+
+
+@pytest.mark.parametrize("name", ["my-app", LONG_NAME])
+@pytest.mark.parametrize("layers", ["db,api,web", "api"])
+def test_init_leaves_a_formatted_backend(repo: Path, layers: str, name: str) -> None:
+    hooks = (repo / ".pre-commit-config.yaml").read_text()
+    version = hooks.partition("astral-sh/ruff:")[2].split()[0]
+    init.main([name, "--layers", layers, "--root", str(repo)])
+
+    ruff = ["uvx", f"ruff@{version}"]
+    _run_formatter(repo / "backend", *ruff, "format", "--check", ".")
+    _run_formatter(repo / "backend", *ruff, "check", "--no-fix", ".")
