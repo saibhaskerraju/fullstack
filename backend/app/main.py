@@ -12,6 +12,8 @@ from app import errors, routers, settings, telemetry
 
 logger = logging.getLogger(__name__)
 
+TITLE = "fullstack"
+
 
 def _operation_id(route: APIRoute) -> str:
     """Use the handler's name as the OpenAPI operationId (stable client names)."""
@@ -34,7 +36,7 @@ def _include_routers(app: FastAPI) -> None:
 
 def create_app() -> FastAPI:
     """Build the application with every router and error handler registered."""
-    app = FastAPI(title="fullstack", generate_unique_id_function=_operation_id)
+    app = FastAPI(title=TITLE, generate_unique_id_function=_operation_id)
     telemetry.setup(app)
     errors.install(app)
     app.add_api_route("/", read_root, methods=["GET"], include_in_schema=False)

@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+const TITLE = "Fullstack";
+
 test("home page renders", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByText("Fullstack", { exact: true })).toBeVisible();
+  await expect(page.getByText(TITLE, { exact: true })).toBeVisible();
 });
 
 // >>> layer:api
