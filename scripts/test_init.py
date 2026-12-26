@@ -110,6 +110,20 @@ def test_init_writes_manifest(repo: Path) -> None:
     assert manifest["layers"] == ["api", "web"]
 
 
+def test_init_writes_lf_on_windows(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    plain = Path.write_text
+
+    def as_on_windows(path: Path, text: str, **options: str) -> int:
+        """Python on Windows turns every LF into CRLF unless told otherwise."""
+        return plain(path, text, **{"newline": "\r\n", **options})
+
+    monkeypatch.setattr(Path, "write_text", as_on_windows)
+    init.main(["my-app", "--layers", "db,api,web", "--root", str(repo)])
+
+    crlf = [path for path in init.text_files(repo) if b"\r\n" in path.read_bytes()]
+    assert crlf == []
+
+
 def test_init_refuses_to_run_twice(repo: Path) -> None:
     init.main(["my-app", "--layers", "api", "--root", str(repo)])
     shutil.copy(TEMPLATE / "scripts" / "init.py", repo / "init.py")

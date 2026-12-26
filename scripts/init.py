@@ -141,6 +141,11 @@ def remove_paths(root: Path, removed: set[str], kept: set[str]) -> None:
         scripts.rmdir()
 
 
+def write_text(path: Path, text: str) -> None:
+    """Write UTF-8 with the repo's LF line endings, on Windows too (see .gitattributes)."""
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
 def write_manifest(root: Path, name: str, layers: set[str], commit: str) -> None:
     """Record what the app was built from in factory.json."""
     manifest = {
@@ -149,7 +154,7 @@ def write_manifest(root: Path, name: str, layers: set[str], commit: str) -> None
         "template": {"name": TEMPLATE_NAME, "commit": commit},
         "specs": [],
     }
-    (root / "factory.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    write_text(root / "factory.json", json.dumps(manifest, indent=2) + "\n")
 
 
 def end_with_one_newline(text: str) -> str:
@@ -168,7 +173,7 @@ def init(root: Path, name: str, layers: set[str], commit: str) -> None:
         updated = rename(strip_layers(original, removed), name)
         if updated != original:
             updated = end_with_one_newline(updated)
-            path.write_text(updated, encoding="utf-8")
+            write_text(path, updated)
     write_manifest(root, name, layers, commit)
 
 
