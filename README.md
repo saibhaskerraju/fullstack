@@ -63,16 +63,16 @@ An app keeps only the **layers** it needs (`db`, `api`, `web`); see
 | Database | Flyway | migrations apply to an empty Postgres; applied migrations never change |
 <!-- <<< layer:db -->
 <!-- >>> layer:api -->
-| Backend | ruff | lint (`E F I B UP`) and format |
+| Backend | ruff | lint (`E F I B UP`), function size (`C90 PLR0915`), no `print` (`T20`), format |
 | Backend | ty | static types, every rule an error |
 | Backend | bandit | Python security anti-patterns |
-| Backend | pytest + httpx | unit and API tests, database tests against a migrated Postgres, schema drift test |
+| Backend | pytest + httpx | unit and API tests, database tests against a migrated Postgres, schema drift test, layering, 80% coverage |
 | API | contract check | `contract/openapi.json` and generated frontend types are current |
 <!-- <<< layer:api -->
 <!-- >>> layer:web -->
-| Frontend | ESLint 9, Prettier, `tsc` | lint, formatting, types |
+| Frontend | ESLint 9, Prettier, `tsc` | lint, function size, no `console`, formatting, types |
 | Frontend | semgrep `p/typescript`, npm audit | security patterns, high-severity dependency CVEs |
-| Frontend | Vitest + Testing Library | component and unit tests, client-side rendering rule |
+| Frontend | Vitest + Testing Library | component and unit tests, client-side rendering rule, 80% coverage |
 | Frontend | Playwright | end-to-end tests against the running stack |
 <!-- <<< layer:web -->
 | Dockerfiles | hadolint | Dockerfile best practices |
@@ -275,6 +275,7 @@ service principal. Setup, required RBAC roles and a smoke test are in
 <!-- >>> layer:api -->
 - [005: HTTP API conventions](decision/005-api-conventions.md)
 <!-- <<< layer:api -->
+- [006: Standards checked by code](decision/006-standards-checked-by-code.md)
 
 ## Contributing and security
 
