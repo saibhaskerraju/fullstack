@@ -66,7 +66,8 @@ addopts = "-q --strict-markers"
 [tool.coverage.run]
 source = ["app"]
 branch = true
-omit = ["app/telemetry.py"]  # template code that no app changes
+# Template code that no app changes; its tests run the app in another process.
+omit = ["app/telemetry.py", "app/query_tracing.py"]
 
 [tool.coverage.report]
 fail_under = 80

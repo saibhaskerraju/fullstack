@@ -29,6 +29,7 @@ LAYER_PATHS = {
     "db": [
         "db",
         "backend/app/db.py",
+        "backend/app/query_tracing.py",
         "backend/app/routers/database_health.py",
         "backend/tests/db",
         "decision/002-database-postgres-flyway-sqlalchemy.md",

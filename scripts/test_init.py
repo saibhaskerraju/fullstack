@@ -64,7 +64,12 @@ def test_strip_layers_rejects_unclosed_block() -> None:
     ("layers", "gone", "present"),
     [
         ("db,api,web", ["scripts"], ["db", "backend/app/db.py", "frontend/proxy.ts"]),
-        ("api,web", ["db", "backend/app/db.py", "backend/tests/db"], ["frontend"]),
+        (
+            "api,web",
+            ["db", "backend/app/db.py", "backend/app/query_tracing.py"],
+            ["frontend", "backend/tests/app_insights.py"],
+        ),
+        ("api", ["backend/tests/db"], ["backend/tests/test_telemetry.py"]),
         ("db,api", ["frontend", ".devcontainer/frontend"], ["db", "contract"]),
         ("api", ["db", "frontend"], ["backend", "contract"]),
         ("web", ["db", "backend", "contract", "frontend/lib/api"], ["frontend"]),

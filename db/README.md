@@ -8,7 +8,8 @@ why.
 |---|---|
 | `migrations/V<NNN>__<what>.sql` | Versioned, immutable migrations |
 | `seed/R__seed_<topic>.sql` | Local-only repeatable seed data |
-| `Dockerfile` | Flyway image with the migrations baked in; runs `migrate` |
+| `Dockerfile` | Flyway image with the migrations baked in; runs `migrate`, giving up on a locked table after 10 seconds |
+| `.sqlfluff` | SQL formatting rules, applied by `task check` |
 | `.env` | Tracked template for Postgres and Flyway; copy to `.env.local` |
 
 In `compose.yml` the `flyway` service runs once Postgres is healthy and the

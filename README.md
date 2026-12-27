@@ -61,6 +61,8 @@ An app keeps only the **layers** it needs (`db`, `api`, `web`); see
 |---|---|---|
 <!-- >>> layer:db -->
 | Database | Flyway | migrations apply to an empty Postgres; applied migrations never change |
+| Database | Squawk | migrations that lock a busy table, lose data or break the running app |
+| Database | SQLFluff | SQL formatting |
 <!-- <<< layer:db -->
 <!-- >>> layer:api -->
 | Backend | ruff | lint (`E F I B UP`), function size (`C90 PLR0915`), no `print` (`T20`), format |

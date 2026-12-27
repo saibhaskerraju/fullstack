@@ -41,6 +41,25 @@ repos:
         entry: hadolint/hadolint:v2.12.0 hadolint --ignore DL3008
         files: ^(backend|frontend|db|codeql)/Dockerfile$
 
+      # >>> layer:db
+      # Formats first, so squawk's line numbers are the final ones.
+      - id: sqlfluff-format
+        name: sqlfluff format (db)
+        language: docker_image
+        entry: sqlfluff/sqlfluff:4.6.1 format --config db/.sqlfluff --processes 1
+        files: ^db/.*\.sql$
+      # Migrations that lock a busy table, lose data or break the running app.
+      # Left out: the two timeout rules, because db/Dockerfile sets lock_timeout and
+      # a data migration may need long; and bigint over int, because ids are uuids.
+      - id: squawk
+        name: squawk (migrations)
+        language: docker_image
+        entry: >-
+          ghcr.io/sbdchd/squawk:2.77.0 --pg-version 18.0 --assume-in-transaction
+          -e require-lock-timeout,require-statement-timeout,prefer-bigint-over-int
+        files: ^db/migrations/.*\.sql$
+      # <<< layer:db
+
       # >>> layer:api
       - id: ruff
         name: ruff (backend)

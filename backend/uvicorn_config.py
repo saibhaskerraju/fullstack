@@ -1,8 +1,8 @@
-"""Production entrypoint: uvicorn with reload only when ENV_MODE=local."""
+"""Production entrypoint. For reload while developing, use ``make run``."""
 
 import uvicorn
 
-from app.settings import ENV_MODE, HOST, PORT
+from app.settings import HOST, PORT
 
 if __name__ == "__main__":
     uvicorn.run(
@@ -10,6 +10,5 @@ if __name__ == "__main__":
         host=HOST,
         port=PORT,
         log_level="info",
-        reload=ENV_MODE == "local",
-        proxy_headers=ENV_MODE == "local",
+        proxy_headers=False,
     )

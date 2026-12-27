@@ -47,6 +47,17 @@ Correlation mechanics:
 4. Everything the backend does inside that request — `logging` calls, outbound
    `httpx`/`requests` (auto-instrumented) — inherits the same trace id and the
    backend forwards `traceparent` downstream.
+<!-- >>> layer:db -->
+5. Each database query is a `dependencies` row inside the request
+   (`app/query_tracing.py`), with the SQL text and its placeholders. Values are
+   never sent, not even in the message of a failed query. That is why it uses
+   SQLAlchemy's events: OpenTelemetry's SQLAlchemy package does not support
+   SQLAlchemy 2.1, and its psycopg package sends Postgres's error text, which
+   quotes the refused value.
+<!-- <<< layer:db -->
+
+`backend/tests/test_telemetry.py` proves this on every `task test`, by reading
+what the backend sends to a stand-in for Application Insights.
 
 Verified on 2026-10-27: a request sent with
 `traceparent: 00-aaaa…-bbbb…-01` produced a `requests` row with
@@ -167,7 +178,7 @@ The same key set exists in `backend/.env`, `backend/.env.local`,
 | `OTEL_SERVICE_NAMESPACE` | `service.namespace` | first half of `cloud_RoleName` | Groups services that belong to one system. Both tiers use `fullstack`, so `cloud_RoleName startswith "fullstack."` selects the whole app in a shared resource. |
 | `OTEL_SERVICE_NAME` | `service.name` | second half of `cloud_RoleName` (`<namespace>.<name>`; falls back to `<name>` if namespace is unset) | Identifies the logical service. `backend` / `frontend`. This is the node name on the Application Map and the primary "which service" filter. Microsoft requires distinct cloud role names when several services share one resource. |
 | `OTEL_SERVICE_INSTANCE_ID` | `service.instance.id` | `cloud_RoleInstance` | Identifies one running copy of the service. Backend: empty → container hostname, so each replica is distinguishable. Frontend: fixed `local`, because per-user browsers are not meaningful instances. |
-| `ENV_MODE` | `deployment.environment` | `customDimensions["deployment.environment"]` | Separates `prd` from `local` (developer machines) in the same resource. Not a first-class column: App Insights only promotes `service.namespace`, `service.name`, `service.instance.id` and `service.version` to columns, so this is attached per span/log/envelope instead. |
+| `ENV_MODE` | `deployment.environment` | `customDimensions["deployment.environment"]` | Separates `prd` from `local` (developer machines) in the same resource. The templates say `local`; set `prd` where the app is deployed. Not a first-class column: App Insights only promotes `service.namespace`, `service.name`, `service.instance.id` and `service.version` to columns, so this is attached per span/log/envelope instead. |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | — | ingestion target | Which App Insights resource receives telemetry. Both tiers point at the same resource so traces join. Required in the backend; the frontend disables telemetry (with a `[Frontend]` warning) when it is empty. |
 
 Standard OTel variables deliberately **not** used:
@@ -245,6 +256,12 @@ Negative / limitations:
   billed telemetry and must stay low-volume and free of user content.
 - Frontend log lines are attached to the page-view operation, not to the
   individual fetch (see "`operation_Id` as the correlation ID").
+- The backend keeps about 5 traces a second by default and does not look at
+  what the browser decided, so in busy periods some browser calls have no
+  backend rows. `OTEL_TRACES_SAMPLER=always_on` in the backend's environment
+  keeps everything, at a higher ingestion cost.
+- An unhandled error is sent with its message, and a Postgres message can quote
+  a value. Services must map the database errors they expect to an `AppError`.
 - The Next.js proxy itself emits no span; it appears only implicitly as the
   gap between the browser dependency and the backend request. Server-side
   Next instrumentation (`@azure/monitor-opentelemetry` in `instrumentation.ts`)

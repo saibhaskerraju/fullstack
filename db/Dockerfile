@@ -12,4 +12,10 @@ ENV FLYWAY_LOCATIONS=filesystem:/flyway/sql \
     FLYWAY_CONNECT_RETRIES=60 \
     FLYWAY_VALIDATE_MIGRATION_NAMING=true
 
+# Without this, CREATE INDEX CONCURRENTLY waits for Flyway's own lock forever.
+ENV FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false
+# A migration that cannot lock a busy table fails after 10 seconds, instead of
+# holding up every query that comes after it.
+ENV FLYWAY_INIT_SQL="SET lock_timeout = '10s'"
+
 CMD ["migrate"]
