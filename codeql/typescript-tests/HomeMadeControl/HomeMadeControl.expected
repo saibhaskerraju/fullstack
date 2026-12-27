@@ -1,0 +1,5 @@
+| bad.tsx:6:7:6:41 | <button ... button> | This is a plain <button>. Use the shadcn/ui component, or add it: npx shadcn@latest add <name>. |
+| bad.tsx:7:7:7:26 | <Tag>Disguised</Tag> | This is a plain <button>. Use the shadcn/ui component, or add it: npx shadcn@latest add <name>. |
+| bad.tsx:8:7:8:33 | <input  ... ame" /> | This is a plain <input>. Use the shadcn/ui component, or add it: npx shadcn@latest add <name>. |
+| bad.tsx:9:7:9:36 | <div on ... e</div> | This is a clickable <div>. Use the shadcn/ui component, or add it: npx shadcn@latest add <name>. |
+| bad.tsx:10:7:10:63 | <div cl ... l</div> | This is a home-made panel or dialog. Use the shadcn/ui component, or add it: npx shadcn@latest add <name>. |

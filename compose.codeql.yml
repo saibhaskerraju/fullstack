@@ -1,0 +1,18 @@
+# CodeQL scan of the app's own code (`task codeql`). See codeql/README.md.
+# The repo is read-only and the container has no network: nothing leaves it.
+name: fullstack-codeql
+
+services:
+  codeql:
+    image: fullstack-codeql
+    platform: linux/amd64
+    build:
+      context: codeql/.
+      dockerfile: Dockerfile
+    network_mode: none
+    working_dir: /repo
+    volumes:
+      - .:/repo:ro
+      - ./codeql/results:/results
+    environment:
+      CODEQL_RAM_MB: ${CODEQL_RAM_MB:-3000}

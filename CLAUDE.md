@@ -44,6 +44,12 @@ approved spec asks for it.
 - `task e2e`: Playwright against the running stack
 <!-- <<< layer:web -->
 
+<!-- >>> layer:code -->
+While the repo is public, `task codeql` passes too. Its rules are in
+`codeql/README.md`: read them before writing code. Fix what it reports. Never
+change a rule, `codeql/config.yml` or an example to pass.
+
+<!-- <<< layer:code -->
 Layering, function size, coverage and logging are checked by code
 (`decision/006-standards-checked-by-code.md`). Never change a limit to pass.
 

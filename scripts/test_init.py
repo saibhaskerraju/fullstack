@@ -68,7 +68,10 @@ def test_strip_layers_rejects_unclosed_block() -> None:
         ("db,api", ["frontend", ".devcontainer/frontend"], ["db", "contract"]),
         ("api", ["db", "frontend"], ["backend", "contract"]),
         ("web", ["db", "backend", "contract", "frontend/lib/api"], ["frontend"]),
+        ("web", ["codeql/python-policy"], ["codeql/typescript-policy"]),
+        ("api", ["codeql/typescript-policy"], ["codeql/python-policy"]),
         ("db", ["backend", "frontend", "compose-container.yml"], ["db"]),
+        ("db", ["codeql", "compose.codeql.yml"], ["db"]),
     ],
 )
 def test_init_keeps_only_the_requested_layers(

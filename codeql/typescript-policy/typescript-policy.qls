@@ -1,0 +1,5 @@
+- description: CodeQL's own security rules for TypeScript, and this app's rules
+- import: codeql-suites/javascript-security-extended.qls
+  from: codeql/javascript-queries
+- queries: queries
+  from: app/typescript-policy

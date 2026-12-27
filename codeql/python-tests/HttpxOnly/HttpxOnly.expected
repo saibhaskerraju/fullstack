@@ -1,0 +1,3 @@
+| bad.py:1:8:1:14 | ImportExpr | Use httpx.AsyncClient instead of 'aiohttp'. |
+| bad.py:2:8:2:15 | ImportExpr | Use httpx.AsyncClient instead of 'requests'. |
+| bad.py:3:6:3:19 | ImportExpr | Use httpx.AsyncClient instead of 'urllib.request'. |

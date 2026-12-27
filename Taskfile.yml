@@ -12,6 +12,9 @@ vars:
   APP: docker compose -p {{.APP_PROJECT}}
   TEST: docker compose -p {{.TEST_PROJECT}} -f compose.test.yml
   DEV: docker compose -f compose-container.yml
+  # >>> layer:code
+  CODEQL: docker compose -f compose.codeql.yml
+  # <<< layer:code
 
 tasks:
   help:
@@ -210,6 +213,21 @@ tasks:
       - "{{.APP}} up --build --detach --wait"
       - "{{.APP}} --profile e2e run --rm --build e2e"
   # <<< layer:web
+
+  # >>> layer:code
+  codeql:
+    desc: Scan the code with CodeQL, for public repos only (see codeql/README.md)
+    deps: [_docker]
+    cmds:
+      - "{{.CODEQL}} run --rm --build codeql"
+
+  codeql:test:
+    desc: Check the CodeQL rules against their good and bad examples
+    deps: [_docker]
+    cmds:
+      - "{{.CODEQL}} run --rm --build codeql python3 -m unittest discover -s codeql"
+      - "{{.CODEQL}} run --rm codeql python3 codeql/scan.py --test"
+  # <<< layer:code
 
   # ---------------------------------------------------------------------------
   # pre-commit

@@ -38,6 +38,8 @@ LAYER_PATHS = {
         "contract",
         "bruno",
         ".devcontainer/backend",
+        "codeql/python-policy",
+        "codeql/python-tests",
         "frontend/proxy.ts",
         "frontend/lib/api",
         "frontend/components/health-status.tsx",
@@ -47,7 +49,17 @@ LAYER_PATHS = {
     "web": [
         "frontend",
         ".devcontainer/frontend",
+        "codeql/typescript-policy",
+        "codeql/typescript-tests",
         "decision/003-client-side-rendering.md",
+    ],
+    # Kept when the app has a backend or a frontend.
+    "code": [
+        "compose-container.yml",
+        ".devcontainer",
+        "codeql",
+        "compose.codeql.yml",
+        "decision/007-codeql.md",
     ],
     "template": ["scripts/init.py", "scripts/test_init.py", "scripts/__pycache__"],
 }
@@ -120,17 +132,10 @@ def rename(text: str, name: str) -> str:
     return text.replace(TEMPLATE_NAME, name).replace(TEMPLATE_NAME.capitalize(), title)
 
 
-def remove_paths(root: Path, removed: set[str], kept: set[str]) -> None:
+def remove_paths(root: Path, removed: set[str]) -> None:
     """Delete the files and folders that belong to removed layers."""
     for layer in sorted(removed):
         for relative in LAYER_PATHS[layer]:
-            path = root / relative
-            if path.is_dir():
-                shutil.rmtree(path)
-            elif path.exists():
-                path.unlink()
-    if not {"api", "web"} & kept:
-        for relative in ("compose-container.yml", ".devcontainer"):
             path = root / relative
             if path.is_dir():
                 shutil.rmtree(path)
@@ -167,7 +172,9 @@ def init(root: Path, name: str, layers: set[str], commit: str) -> None:
     if (root / "factory.json").exists():
         raise InitError("factory.json exists: this repo was already initialised")
     removed = (set(LAYERS) - layers) | {"template"}
-    remove_paths(root, removed, layers)
+    if not {"api", "web"} & layers:
+        removed.add("code")
+    remove_paths(root, removed)
     for path in text_files(root):
         original = path.read_text(encoding="utf-8")
         updated = rename(strip_layers(original, removed), name)
