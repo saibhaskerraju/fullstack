@@ -33,7 +33,10 @@ jobs:
         run: task codeql:test
 
       - name: CodeQL scan
-        run: task codeql
+        run: |
+          task codeql -- backend
+          docker compose -f compose.codeql.yml run --rm --build codeql frontend
+          ! docker compose -f compose.codeql.yml run --rm codeql db
   # <<< layer:code
 
   verify:

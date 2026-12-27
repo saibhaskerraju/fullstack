@@ -26,4 +26,4 @@ RUN apt-get update \
 
 ENV PATH="/opt/codeql:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
-CMD ["python3", "codeql/scan.py"]
+ENTRYPOINT ["python3", "codeql/scan.py"]

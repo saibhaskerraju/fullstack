@@ -216,17 +216,17 @@ tasks:
 
   # >>> layer:code
   codeql:
-    desc: Scan the code with CodeQL, for public repos only (see codeql/README.md)
+    desc: Scan the code with CodeQL, or one folder with `-- backend`; public repos only
     deps: [_docker]
     cmds:
-      - "{{.CODEQL}} run --rm --build codeql"
+      - "{{.CODEQL}} run --rm --build codeql {{.CLI_ARGS}}"
 
   codeql:test:
     desc: Check the CodeQL rules against their good and bad examples
     deps: [_docker]
     cmds:
-      - "{{.CODEQL}} run --rm --build codeql python3 -m unittest discover -s codeql"
-      - "{{.CODEQL}} run --rm codeql python3 codeql/scan.py --test"
+      - "{{.CODEQL}} run --rm --build --entrypoint python3 codeql -m unittest discover -s codeql"
+      - "{{.CODEQL}} run --rm codeql --test"
   # <<< layer:code
 
   # ---------------------------------------------------------------------------

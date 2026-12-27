@@ -1,8 +1,9 @@
 """Scan the app with CodeQL and print each finding on one line.
 
 Runs inside the codeql container, from the repo root:
-  python3 codeql/scan.py          scan the app; exit 1 when anything is found
-  python3 codeql/scan.py --test   check the rules against their good and bad examples
+  python3 codeql/scan.py            scan the whole app; exit 1 when anything is found
+  python3 codeql/scan.py backend    scan one folder, with the rules for its language
+  python3 codeql/scan.py --test     check the rules against their good and bad examples
 
 The full reports are kept in codeql/results/ for the SARIF Viewer in VS Code.
 Standard library only.
@@ -97,11 +98,16 @@ def findings(report: dict, folder: str) -> list[str]:
     ]
 
 
-def scan_app(results: Path) -> int:
-    """Scan every layer; 0 when clean, 1 when something was found."""
+def scan_folders(folders: list[str], results: Path) -> int:
+    """Scan these folders; 0 when clean, 1 when something was found."""
+    unknown = [folder for folder in folders if folder not in LANGUAGES]
+    if unknown:
+        raise ScanError(
+            f"no rules for {', '.join(unknown)}; choose from {', '.join(LANGUAGES)}"
+        )
     found = []
     with tempfile.TemporaryDirectory() as work:
-        for folder in LANGUAGES:
+        for folder in folders:
             if not (REPO / folder).is_dir():
                 raise ScanError(f"{folder}/ is missing, so it was not scanned")
             print(f"codeql: scanning {folder}", flush=True)
@@ -134,7 +140,8 @@ def main(argv: list[str]) -> int:
     try:
         if argv == ["--test"]:
             return test_rules()
-        return scan_app(Path(os.environ.get("CODEQL_RESULTS", "/results")))
+        results = Path(os.environ.get("CODEQL_RESULTS", "/results"))
+        return scan_folders(argv or list(LANGUAGES), results)
     except ScanError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

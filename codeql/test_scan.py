@@ -34,7 +34,7 @@ class Findings(unittest.TestCase):
         )
 
 
-class ScanApp(unittest.TestCase):
+class ScanFolders(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -50,14 +50,27 @@ class ScanApp(unittest.TestCase):
         (self.repo / "backend").mkdir()
         for found, code in ((report(result("a", "x.py", 1)), 1), (report(), 0)):
             with mock.patch.object(scan, "scan", return_value=found):
-                self.assertEqual(scan.scan_app(self.repo), code)
+                self.assertEqual(scan.scan_folders(["backend"], self.repo), code)
 
     def test_a_missing_layer_is_an_error_not_a_pass(self) -> None:
         with self.assertRaises(scan.ScanError):
-            scan.scan_app(self.repo)
+            scan.scan_folders(["backend"], self.repo)
+
+    def test_a_folder_without_rules_is_an_error_not_a_pass(self) -> None:
+        with self.assertRaisesRegex(scan.ScanError, "no rules for db"):
+            scan.scan_folders(["db"], self.repo)
+
+    def test_scans_the_folder_it_is_given_or_all_of_them(self) -> None:
+        with mock.patch.object(scan, "scan_folders", return_value=0) as scanned:
+            scan.main(["backend"])
+            scan.main([])
+        given = [call.args[0] for call in scanned.call_args_list]
+        self.assertEqual(given, [["backend"], ["backend"]])
 
     def test_a_codeql_failure_is_not_a_clean_result(self) -> None:
-        with mock.patch.object(scan, "scan_app", side_effect=scan.ScanError("broken")):
+        with mock.patch.object(
+            scan, "scan_folders", side_effect=scan.ScanError("broken")
+        ):
             self.assertEqual(scan.main([]), 2)
 
 
