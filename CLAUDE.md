@@ -45,9 +45,9 @@ approved spec asks for it.
 <!-- <<< layer:web -->
 
 <!-- >>> layer:code -->
-While the repo is public, `task codeql` passes too. Its rules are in
-`codeql/README.md`: read them before writing code. Fix what it reports. Never
-change a rule, `codeql/config.yml` or an example to pass.
+CodeQL scans the code too (`task codeql`, public repos only). The factory's gate
+runs it, so an agent does not. Its rules are in `codeql/README.md`: read them before
+writing code, and fix what it reports. Never change anything in `codeql/` to pass.
 
 <!-- <<< layer:code -->
 Layering, function size, coverage and logging are checked by code

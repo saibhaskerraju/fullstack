@@ -15,14 +15,15 @@ under another name. CodeQL answers those, and lets us write our own rules.
 app's own in `codeql/`. Any finding fails it. `codeql/README.md` lists the rules.
 
 It is not part of `task verify`: CodeQL's free licence covers open-source code
-only, and `task verify` must also work in a private repo. CI runs the scan while the
-repo is public and skips it while it is private.
+only, and `task verify` must also work in a private repo. The software factory's gate
+runs it on public repos, on the folders a job changed. GitHub CI does not run it.
 
 ## Consequences
 
 - Code that breaks a rule is changed; the rule is not. A person may narrow a rule
   that is wrong, with an example that proves it.
-- Changes made while the repo is private are not scanned until it is public again.
+- Changes made outside the factory, or in a private repo, are not scanned unless a
+  person runs `task codeql`; a private repo needs CodeQL's paid licence for that.
 - A scan takes minutes and about 3 GB of memory, so it runs after the faster checks.
 - The CodeQL version is fixed in `codeql/Dockerfile`. A new version can bring new
   findings, so it is updated in its own change.

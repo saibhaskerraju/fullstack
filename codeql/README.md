@@ -4,8 +4,18 @@
 anything. Each finding is one line, `path:line:column: rule: message`.
 
 **Public repos only.** CodeQL is free for open-source code. Its licence does not
-allow scanning a private repo without paying, on your own computer either. CI skips
-the scan while the repo is private.
+allow scanning a private repo without paying, on your own computer either.
+
+## Who runs it
+
+- **The software factory's gate**, once every other check passes, on each folder the
+  job changed:
+  `docker compose -f compose.codeql.yml run --rm --build codeql backend`
+- **You**, with `task codeql`, or `task codeql -- backend` for one folder. Do this for
+  code written outside the factory: GitHub CI does not scan.
+
+It exits with 0 when the code is clean, 1 when it found something, and 2 when CodeQL
+itself failed.
 
 ## Rules
 

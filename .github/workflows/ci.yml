@@ -15,30 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # >>> layer:code
-  codeql:
-    # CodeQL's free licence covers open-source code only: never scan a private repo.
-    if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: astral-sh/setup-uv@v7
-
-      - name: Install Task
-        run: uv tool install go-task-bin
-
-      - name: CodeQL rules find what they should
-        run: task codeql:test
-
-      - name: CodeQL scan
-        run: |
-          task codeql -- backend
-          docker compose -f compose.codeql.yml run --rm --build codeql frontend
-          ! docker compose -f compose.codeql.yml run --rm codeql db
-  # <<< layer:code
-
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 45
