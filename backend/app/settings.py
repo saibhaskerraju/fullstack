@@ -4,6 +4,7 @@ Required variables raise at import, so a misconfigured container fails at
 startup instead of on the first request.
 """
 
+import logging
 import os
 import socket
 
@@ -19,7 +20,28 @@ def _optional_env(name: str) -> str | None:
     return os.getenv(name) or None
 
 
+# The names the frontend takes too (lib/log.ts).
+LOG_LEVELS = {
+    "DEBUG": logging.DEBUG,
+    "INFO": logging.INFO,
+    "WARNING": logging.WARNING,
+    "ERROR": logging.ERROR,
+}
+
+
+def _log_level(name: str) -> int:
+    value = os.getenv(name) or "INFO"
+    try:
+        return LOG_LEVELS[value.upper()]
+    except KeyError:
+        raise RuntimeError(
+            f"{name} is {value!r}; use DEBUG, INFO, WARNING or ERROR"
+        ) from None
+
+
 ENV_MODE = _require_env("ENV_MODE")
+# Optional: INFO unless set.
+LOG_LEVEL = _log_level("LOG_LEVEL")
 PORT = int(_require_env("PORT"))
 HOST = _require_env("HOST")
 

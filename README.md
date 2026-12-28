@@ -248,7 +248,7 @@ All rows share one `operation_Id`. Note there is no backend `request` row for
 
 Configuration is runtime-only (`APPLICATIONINSIGHTS_CONNECTION_STRING`,
 `OTEL_SERVICE_NAMESPACE`, `OTEL_SERVICE_NAME`, `OTEL_SERVICE_INSTANCE_ID`,
-`ENV_MODE` in each service's `.env.local`); the frontend fetches its values
+`ENV_MODE`, `LOG_LEVEL` in each service's `.env.local`); the frontend fetches its values
 from `/config`. Meaning of each variable, KQL examples and the correlation-ID
 semantics are in
 [ADR-001](decision/001-distributed-tracing-app-insights.md).

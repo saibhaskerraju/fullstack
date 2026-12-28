@@ -2,13 +2,13 @@
 
 import uvicorn
 
-from app.settings import HOST, PORT
+from app.settings import HOST, LOG_LEVEL, PORT
 
 if __name__ == "__main__":
     uvicorn.run(
         "app.main:app",
         host=HOST,
         port=PORT,
-        log_level="info",
+        log_level=LOG_LEVEL,
         proxy_headers=False,
     )

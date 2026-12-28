@@ -71,7 +71,7 @@ def _ingestion() -> Generator[tuple[str, list[Item]]]:
         server.server_close()
 
 
-def items_sent(path: str, setup: str = "") -> list[Item]:
+def items_sent(path: str, setup: str = "", log_level: str = "INFO") -> list[Item]:
     """Everything the backend sends for one GET that continues a browser's trace."""
     code = CALL_THE_APP.format(
         setup=setup, path=path, traceparent=f"00-{TRACE_ID}-{BROWSER_SPAN_ID}-01"
@@ -81,7 +81,7 @@ def items_sent(path: str, setup: str = "") -> list[Item]:
             "InstrumentationKey=00000000-0000-0000-0000-000000000000;"
             f"IngestionEndpoint={address};LiveEndpoint={address}"
         )
-        env = os.environ | IDENTITY
+        env = os.environ | IDENTITY | {"LOG_LEVEL": log_level}
         env["APPLICATIONINSIGHTS_CONNECTION_STRING"] = connection
         env["APPLICATIONINSIGHTS_STATSBEAT_DISABLED_ALL"] = "true"
         env["OTEL_TRACES_SAMPLER"] = "always_on"  # the default drops some traces

@@ -79,6 +79,7 @@ ones, served to the browser via `/config`.
 | `BACKEND_BASEURL`                       | `proxy.ts`              | Backend URL as seen from the Next.js server, e.g. `http://fastapi:8000` inside compose. Required; the proxy throws if it is missing. |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | `/config` → browser SDK | Empty disables browser telemetry (with a `[Frontend]` warning)                                                                       |
 | `ENV_MODE`                              | `/config` → browser SDK | → `customDimensions["deployment.environment"]`                                                                                       |
+| `LOG_LEVEL`                             | `/config` → browser SDK | Least serious log line to write and send: `DEBUG`, `INFO`, `WARNING` or `ERROR`. Empty or unknown means `INFO`                       |
 | `OTEL_SERVICE_NAMESPACE`                | `/config` → browser SDK | With `OTEL_SERVICE_NAME` → `cloud_RoleName`                                                                                          |
 | `OTEL_SERVICE_NAME`                     | `/config` → browser SDK | `frontend`                                                                                                                           |
 | `OTEL_SERVICE_INSTANCE_ID`              | `/config` → browser SDK | → `cloud_RoleInstance`                                                                                                               |

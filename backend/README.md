@@ -75,13 +75,14 @@ OpenAPI UI: http://localhost:8000/docs
 
 ## Environment variables
 
-All are required except `APPLICATIONINSIGHTS_CONNECTION_STRING` and
-`OTEL_SERVICE_INSTANCE_ID`; `settings.py` fails at
+All are required except `APPLICATIONINSIGHTS_CONNECTION_STRING`,
+`OTEL_SERVICE_INSTANCE_ID` and `LOG_LEVEL`; `settings.py` fails at
 import if a required one is missing or empty.
 
 | Variable | Example | Purpose |
 |---|---|---|
 | `ENV_MODE` | `local` / `prd` | Exported to App Insights as `deployment.environment`; set `prd` where the app is deployed |
+| `LOG_LEVEL` | `INFO` | Least serious log line to write and send: `DEBUG`, `INFO`, `WARNING` or `ERROR`. Empty means `INFO`; any other name stops the app at startup |
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `8000` | Bind port |
 | `DATABASE_URL` | `postgresql+psycopg://app:…@postgres:5432/app` | Async SQLAlchemy URL; must match `db/.env.local` |

@@ -93,7 +93,15 @@ Both tiers export their log lines to the `traces` table so a single
   `appInsights.trackTrace()` as the sink once the SDK is initialised. Lines
   logged before that are buffered and replayed, so startup messages are kept.
   `lib/api/request-log.ts` logs every API call, so no page can forget to.
-  Severity maps `info/warn/error` → `Information(1)/Warning(2)/Error(3)`.
+  Severity maps `debug/info/warn/error` →
+  `Verbose(0)/Information(1)/Warning(2)/Error(3)`.
+
+`LOG_LEVEL` (`DEBUG`, `INFO`, `WARNING` or `ERROR`) sets the least serious line
+that each tier writes and sends. The loggers do the filtering: Python's
+`logging` in the backend, `loglevel` in the browser, because App Insights'
+`loggingLevelConsole` and `loggingLevelTelemetry` only cover the SDK's own
+errors. It does not affect requests, dependencies or page views. At `WARNING`,
+successful API calls and writes leave no log line.
 
 Log content policy: lines record **sizes and timings, never user content** (`sending GET /api/health`), because `traces` is retained
 in Azure. Recording user content, if ever needed,
@@ -180,6 +188,7 @@ The same key set exists in `backend/.env`, `backend/.env.local`,
 | `OTEL_SERVICE_NAME` | `service.name` | second half of `cloud_RoleName` (`<namespace>.<name>`; falls back to `<name>` if namespace is unset) | Identifies the logical service. `backend` / `frontend`. This is the node name on the Application Map and the primary "which service" filter. Microsoft requires distinct cloud role names when several services share one resource. |
 | `OTEL_SERVICE_INSTANCE_ID` | `service.instance.id` | `cloud_RoleInstance` | Identifies one running copy of the service. Backend: empty → container hostname, so each replica is distinguishable. Frontend: fixed `local`, because per-user browsers are not meaningful instances. |
 | `ENV_MODE` | `deployment.environment` | `customDimensions["deployment.environment"]` | Separates `prd` from `local` (developer machines) in the same resource. The templates say `local`; set `prd` where the app is deployed. Not a first-class column: App Insights only promotes `service.namespace`, `service.name`, `service.instance.id` and `service.version` to columns, so this is attached per span/log/envelope instead. |
+| `LOG_LEVEL` | — | lowest `severityLevel` in `traces` | How much detail the logs carry. Set the same value in both tiers. |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | — | ingestion target | Which App Insights resource receives telemetry. Both tiers point at the same resource so traces join. Required in the backend; the frontend disables telemetry (with a `[Frontend]` warning) when it is empty. |
 
 Standard OTel variables deliberately **not** used:

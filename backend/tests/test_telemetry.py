@@ -44,5 +44,30 @@ def test_every_item_names_the_service_from_the_otel_variables(
         assert properties["deployment.environment"] == "test"
 
 
+LOG_ONE_OF_EACH = """
+import logging
+for level in ("debug", "info", "warning", "error"):
+    getattr(logging.getLogger("app.example"), level)(f"one {level}")
+"""
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [
+        ("DEBUG", ["debug", "info", "warning", "error"]),
+        ("INFO", ["info", "warning", "error"]),
+        ("WARNING", ["warning", "error"]),
+        ("ERROR", ["error"]),
+    ],
+)
+def test_only_the_log_level_and_above_are_sent(level: str, expected: list[str]) -> None:
+    sent = items_sent("/", setup=LOG_ONE_OF_EACH, log_level=level)
+
+    lines = [item["data"]["baseData"]["message"] for item in of_type(sent, "Message")]
+    ours = [line for line in lines if line.startswith("[Backend] one ")]
+    assert ours == [f"[Backend] one {name}" for name in expected]
+    assert of_type(sent, "Request"), "the level must not hide requests"
+
+
 def test_health_probes_are_not_recorded_as_requests() -> None:
     assert of_type(items_sent("/api/health"), "Request") == []
