@@ -36,6 +36,8 @@ Read `decision/005-api-conventions.md` and, if the app has a database,
 - Lists return `Page[<Thing>Read]` and take `params: PageQuery`.
 - Outbound HTTP uses `httpx.AsyncClient`. Only `app/settings.py` reads the
   environment. `task codeql` checks both.
+- A service that writes logs what it did after the commit, with the id only:
+  `logger.info("todo created id=%s", todo.id)` (`tests/test_architecture.py`).
 - Logs carry sizes, ids and timings, never user content. Wrap expensive work in
   `tracer.start_as_current_span` (ADR-001).
 - Type hints on everything; `ty` runs with every rule as an error.

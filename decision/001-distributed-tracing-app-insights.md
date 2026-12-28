@@ -70,9 +70,9 @@ one `GET /api/health` call from the page:
 ```
 18:15:12  pageView    fullstack.frontend  "Fullstack"                              146 ms
 18:15:12  trace       fullstack.frontend  [Frontend] App Insights initialized
-18:15:28  trace       fullstack.frontend  [Frontend] sending health request
+18:15:28  trace       fullstack.frontend  [Frontend] sending GET /api/health
 18:15:28  dependency  fullstack.frontend  GET /api/health                           30 ms
-18:15:28  trace       fullstack.frontend  [Frontend] health response received in 35 ms
+18:15:28  trace       fullstack.frontend  [Frontend] GET /api/health response received in 35 ms
 ```
 
 All rows share one `operation_Id`. There is intentionally no backend `request`
@@ -92,9 +92,10 @@ Both tiers export their log lines to the `traces` table so a single
   console and to a pluggable sink; `AppInsightsProvider` registers
   `appInsights.trackTrace()` as the sink once the SDK is initialised. Lines
   logged before that are buffered and replayed, so startup messages are kept.
+  `lib/api/request-log.ts` logs every API call, so no page can forget to.
   Severity maps `info/warn/error` → `Information(1)/Warning(2)/Error(3)`.
 
-Log content policy: lines record **sizes and timings, never user content** (`sending health request`), because `traces` is retained
+Log content policy: lines record **sizes and timings, never user content** (`sending GET /api/health`), because `traces` is retained
 in Azure. Recording user content, if ever needed,
 must be a separate explicit decision (dedicated `customEvents`, hashing or
 truncation, retention review).

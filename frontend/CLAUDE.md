@@ -31,6 +31,8 @@ Read `decision/003-client-side-rendering.md` and
 
 ## Logging and telemetry
 Use `log` from `lib/log.ts`, never `console.*` (ESLint checks it). Never log user content.
+Every call through `lib/api/client.ts` is logged already, with its result and time:
+do not log it again in `lib/api/<resource>.ts`.
 Keep `components/app-insights-provider.tsx` (root `CLAUDE.md`).
 
 ## Tests

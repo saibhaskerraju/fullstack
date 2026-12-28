@@ -236,9 +236,9 @@ it; FastAPI adopts it. The result for a single `GET /api/health` from the page:
 
 ```
 pageView     fullstack.frontend  Fullstack
-trace        fullstack.frontend  [Frontend] sending health request
+trace        fullstack.frontend  [Frontend] sending GET /api/health
 dependency   fullstack.frontend  GET /api/health                  106 ms
-trace        fullstack.frontend  [Frontend] health response received in 111 ms
+trace        fullstack.frontend  [Frontend] GET /api/health response received in 111 ms
 ```
 
 All rows share one `operation_Id`. Note there is no backend `request` row for
