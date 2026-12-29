@@ -18,7 +18,7 @@ See [`CLAUDE.md`](CLAUDE.md) for where new code goes.
 | `app/telemetry.py` | Azure Monitor OpenTelemetry setup (optional), FastAPI instrumentation, `[Backend]` log prefix |
 | `scripts/export_openapi.py` | Writes `../contract/openapi.json` |
 | `tests/`, `tests/db/` | pytest; `tests/db` runs against a Flyway-migrated Postgres |
-| `uvicorn_config.py` | Production entrypoint (reload only when `ENV_MODE=local`) |
+| `uvicorn_config.py` | Production entrypoint |
 | `pyproject.toml` | Dependencies and ruff / ty / bandit / pytest configuration |
 | `.env` | Tracked template; copy to `.env.local` (gitignored) |
 
@@ -75,20 +75,21 @@ OpenAPI UI: http://localhost:8000/docs
 
 ## Environment variables
 
-All are required except `APPLICATIONINSIGHTS_CONNECTION_STRING` and
-`OTEL_SERVICE_INSTANCE_ID`; `settings.py` fails at
+All are required except `APPLICATIONINSIGHTS_CONNECTION_STRING`,
+`OTEL_SERVICE_INSTANCE_ID` and `LOG_LEVEL`; `settings.py` fails at
 import if a required one is missing or empty.
 
 | Variable | Example | Purpose |
 |---|---|---|
-| `ENV_MODE` | `prd` / `local` | `local` enables uvicorn reload and proxy headers; exported to App Insights as `deployment.environment` |
+| `ENV_MODE` | `local` / `prd` | Exported to App Insights as `deployment.environment`; set `prd` where the app is deployed |
+| `LOG_LEVEL` | `INFO` | Least serious log line to write and send: `DEBUG`, `INFO`, `WARNING` or `ERROR`. Empty means `INFO`; any other name stops the app at startup |
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `8000` | Bind port |
 | `DATABASE_URL` | `postgresql+psycopg://app:…@postgres:5432/app` | Async SQLAlchemy URL; must match `db/.env.local` |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Optional; empty disables export. Must be the same resource as the frontend for traces to correlate |
 | `OTEL_SERVICE_NAMESPACE` | `fullstack` | With `OTEL_SERVICE_NAME` forms `cloud_RoleName` |
 | `OTEL_SERVICE_NAME` | `backend` | |
-| `OTEL_SERVICE_INSTANCE_ID` | `local` | `cloud_RoleInstance`; empty falls back to the container hostname |
+| `OTEL_SERVICE_INSTANCE_ID` | | `cloud_RoleInstance`; empty uses the container hostname, so each copy is told apart |
 
 ## Telemetry
 
@@ -99,7 +100,11 @@ identity above, stamps `deployment.environment` on every span and log, and
 instruments FastAPI so each request becomes a `requests` row that adopts the
 incoming `traceparent`. `/api/health` is excluded so the compose healthcheck
 does not flood `requests`. Outbound `httpx`/`requests` calls are traced
-automatically. Add `tracer.start_as_current_span(...)` around expensive stages;
+automatically.
+<!-- >>> layer:db -->
+So is every database query, with its SQL but never its values.
+<!-- <<< layer:db -->
+`tests/test_telemetry.py` checks what is really sent. Add `tracer.start_as_current_span(...)` around expensive stages;
 see [ADR-001](../decision/001-distributed-tracing-app-insights.md).
 
 Log lines record sizes and timings, never user content.

@@ -1,0 +1,5 @@
+| bad.py:7:28:7:40 | ControlFlowNode for Attribute | This logs 'password'. Log an id or a size instead. |
+| bad.py:8:17:8:39 | ControlFlowNode for Fstring | This logs 'access_token'. Log an id or a size instead. |
+| bad.py:9:20:9:45 | ControlFlowNode for BinaryExpr | This logs 'api_key'. Log an id or a size instead. |
+| bad.py:11:33:11:50 | ControlFlowNode for Dict | This logs 'password'. Log an id or a size instead. |
+| bad.py:12:19:12:30 | ControlFlowNode for access_token | This logs 'access_token'. Log an id or a size instead. |

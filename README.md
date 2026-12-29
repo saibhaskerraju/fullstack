@@ -61,6 +61,8 @@ An app keeps only the **layers** it needs (`db`, `api`, `web`); see
 |---|---|---|
 <!-- >>> layer:db -->
 | Database | Flyway | migrations apply to an empty Postgres; applied migrations never change |
+| Database | Squawk | migrations that lock a busy table, lose data or break the running app |
+| Database | SQLFluff | SQL formatting |
 <!-- <<< layer:db -->
 <!-- >>> layer:api -->
 | Backend | ruff | lint (`E F I B UP`), function size (`C90 PLR0915`), no `print` (`T20`), format |
@@ -75,6 +77,9 @@ An app keeps only the **layers** it needs (`db`, `api`, `web`); see
 | Frontend | Vitest + Testing Library | component and unit tests, client-side rendering rule, 80% coverage |
 | Frontend | Playwright | end-to-end tests against the running stack |
 <!-- <<< layer:web -->
+<!-- >>> layer:code -->
+| Code | CodeQL (`task codeql`, public repos only) | security across files, and the rules in `codeql/README.md` |
+<!-- <<< layer:code -->
 | Dockerfiles | hadolint | Dockerfile best practices |
 | Repo | gitleaks, pre-commit-hooks | committed secrets, whitespace, YAML/JSON/TOML validity, merge markers, large files |
 
@@ -181,6 +186,9 @@ Run `task --list`. Every command runs in Docker.
 | `task test` | Each layer's tests; backend tests run against a fresh Flyway-migrated Postgres |
 | `task contract` / `task contract:update` | Check / regenerate `contract/openapi.json` and the frontend types |
 | `task e2e` | Start the stack and run Playwright against it |
+<!-- >>> layer:code -->
+| `task codeql` / `task codeql:test` | Scan the code with CodeQL (public repos only) / test its rules ([codeql/README.md](codeql/README.md)) |
+<!-- <<< layer:code -->
 | `task up` / `task up:detached` / `task down` | Start (foreground / background, waits until healthy) and stop the stack |
 | `task logs [-- svc]` / `task ps` | Logs and container status |
 | `task db:migrate` / `task db:info` / `task db:psql` | Apply migrations, show their status, open psql |
@@ -228,9 +236,9 @@ it; FastAPI adopts it. The result for a single `GET /api/health` from the page:
 
 ```
 pageView     fullstack.frontend  Fullstack
-trace        fullstack.frontend  [Frontend] sending health request
+trace        fullstack.frontend  [Frontend] sending GET /api/health
 dependency   fullstack.frontend  GET /api/health                  106 ms
-trace        fullstack.frontend  [Frontend] health response received in 111 ms
+trace        fullstack.frontend  [Frontend] GET /api/health response received in 111 ms
 ```
 
 All rows share one `operation_Id`. Note there is no backend `request` row for
@@ -240,7 +248,7 @@ All rows share one `operation_Id`. Note there is no backend `request` row for
 
 Configuration is runtime-only (`APPLICATIONINSIGHTS_CONNECTION_STRING`,
 `OTEL_SERVICE_NAMESPACE`, `OTEL_SERVICE_NAME`, `OTEL_SERVICE_INSTANCE_ID`,
-`ENV_MODE` in each service's `.env.local`); the frontend fetches its values
+`ENV_MODE`, `LOG_LEVEL` in each service's `.env.local`); the frontend fetches its values
 from `/config`. Meaning of each variable, KQL examples and the correlation-ID
 semantics are in
 [ADR-001](decision/001-distributed-tracing-app-insights.md).
@@ -276,6 +284,9 @@ service principal. Setup, required RBAC roles and a smoke test are in
 - [005: HTTP API conventions](decision/005-api-conventions.md)
 <!-- <<< layer:api -->
 - [006: Standards checked by code](decision/006-standards-checked-by-code.md)
+<!-- >>> layer:code -->
+- [007: CodeQL for rules that need to understand the code](decision/007-codeql.md)
+<!-- <<< layer:code -->
 
 ## Contributing and security
 

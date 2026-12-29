@@ -1,0 +1,2 @@
+| bad.tsx:1:1:1:39 | import  ... erial"; | Use the shadcn/ui components in components/ui instead of '@mui/material'. |
+| bad.tsx:2:1:2:34 | import  ... ix-ui"; | Use the shadcn/ui components in components/ui instead of 'radix-ui'. |

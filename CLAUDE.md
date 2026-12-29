@@ -44,6 +44,12 @@ approved spec asks for it.
 - `task e2e`: Playwright against the running stack
 <!-- <<< layer:web -->
 
+<!-- >>> layer:code -->
+CodeQL scans the code too (`task codeql`, public repos only). The factory's gate
+runs it, so an agent does not. Its rules are in `codeql/README.md`: read them before
+writing code, and fix what it reports. Never change anything in `codeql/` to pass.
+
+<!-- <<< layer:code -->
 Layering, function size, coverage and logging are checked by code
 (`decision/006-standards-checked-by-code.md`). Never change a limit to pass.
 

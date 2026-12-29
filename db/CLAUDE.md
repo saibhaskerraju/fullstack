@@ -12,16 +12,29 @@ Read `decision/002-database-postgres-flyway-sqlalchemy.md` first.
   `R__<name>.sql` files (`CREATE OR REPLACE`).
 - Plain SQL only; Flyway Community edition (no undo, no paid features).
 
+## Checks
+`task check` formats the SQL (SQLFluff) and refuses migrations that are unsafe
+on a table in use (Squawk). Its message says what to write instead. Often:
+- An index on an existing table: `CREATE INDEX CONCURRENTLY IF NOT EXISTS`,
+  alone in its file. If that migration fails, drop the invalid index it leaves
+  before running it again.
+- A new `NOT NULL` column: add it with a default.
+- A new constraint on an existing table: `NOT VALID`, then
+  `VALIDATE CONSTRAINT` in the next migration.
+
+`-- squawk-ignore <rule>` above a statement is only for a change the approved
+spec asks for, such as dropping a column; say why in a comment.
+
 ## Table conventions
 ```sql
 CREATE TABLE users (
-    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    email       text NOT NULL UNIQUE,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now()
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    email text NOT NULL UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TRIGGER users_set_updated_at BEFORE UPDATE ON users
-    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 ```
 - `snake_case`, plural table names; foreign keys `<singular>_id`
   (`user_id uuid NOT NULL REFERENCES users (id)`) with an index on each.

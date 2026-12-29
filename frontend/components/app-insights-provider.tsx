@@ -3,7 +3,7 @@
 import { ApplicationInsights } from "@microsoft/applicationinsights-web";
 import { useEffect } from "react";
 
-import { log, setLogSink } from "@/lib/log";
+import { log, setLogLevel, setLogSink } from "@/lib/log";
 
 // Mirrors the backend's OTel resource (OTEL_SERVICE_* env, served via /config):
 // cloud_RoleName "<namespace>.<name>" so both services are distinguishable in
@@ -13,6 +13,7 @@ const ENVIRONMENT_ATTRIBUTE = "deployment.environment";
 type RuntimeConfig = {
   connectionString: string | null;
   environment: string | null;
+  logLevel: string | null;
   serviceNamespace: string | null;
   serviceName: string | null;
   serviceInstanceId: string | null;
@@ -33,6 +34,7 @@ export function AppInsightsProvider({
       .then((config: RuntimeConfig) => {
         if (cancelled) return;
         const { connectionString, environment, serviceInstanceId } = config;
+        setLogLevel(config.logLevel);
         const role = cloudRoleName(config);
         if (!connectionString) {
           log.warn("App Insights disabled: no connection string from /config");

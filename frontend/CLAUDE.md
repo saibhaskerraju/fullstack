@@ -20,7 +20,8 @@ Read `decision/003-client-side-rendering.md` and
 
 ## UI
 - Tailwind CSS v4 and shadcn/ui components in `components/ui` (add more with
-  `npx shadcn@latest add <component>`). No other component library.
+  `npx shadcn@latest add <component>`). No other component library, and no
+  home-made buttons, inputs, tables, dialogs or side panels (`task codeql` checks it).
 - Functions and components stay under 10 branches and 80 lines (ESLint): split
   a long component.
 - Every screen handles loading, empty, error and success states.
@@ -30,6 +31,9 @@ Read `decision/003-client-side-rendering.md` and
 
 ## Logging and telemetry
 Use `log` from `lib/log.ts`, never `console.*` (ESLint checks it). Never log user content.
+Use `log.debug` for detail that is off by default (`LOG_LEVEL`).
+Every call through `lib/api/client.ts` is logged already, with its result and time:
+do not log it again in `lib/api/<resource>.ts`.
 Keep `components/app-insights-provider.tsx` (root `CLAUDE.md`).
 
 ## Tests

@@ -10,6 +10,7 @@ export function GET() {
       connectionString:
         process.env.APPLICATIONINSIGHTS_CONNECTION_STRING ?? null,
       environment: process.env.ENV_MODE ?? null,
+      logLevel: process.env.LOG_LEVEL ?? null,
       serviceNamespace: process.env.OTEL_SERVICE_NAMESPACE ?? null,
       serviceName: process.env.OTEL_SERVICE_NAME ?? null,
       serviceInstanceId: process.env.OTEL_SERVICE_INSTANCE_ID ?? null,

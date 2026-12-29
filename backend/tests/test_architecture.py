@@ -63,6 +63,28 @@ def test_layer_imports_only_what_it_may(layer: str) -> None:
     assert found == {}
 
 
+def _writes_silently(source: str) -> bool:
+    """A service that opens a transaction and never says what it did."""
+    return ".begin()" in source and "logger.info(" not in source
+
+
+def test_services_that_write_log_it() -> None:
+    """After the commit: ``logger.info("todo created id=%s", todo.id)``."""
+    found = [
+        path.name
+        for path in sorted((APP / "services").rglob("*.py"))
+        if _writes_silently(path.read_text(encoding="utf-8"))
+    ]
+    assert found == []
+
+
+def test_a_silent_write_is_found() -> None:
+    write = "async with session.begin():\n    pass\n"
+    assert _writes_silently(write)
+    assert not _writes_silently(write + 'logger.info("todo created id=%s", 1)')
+    assert not _writes_silently("return await repo.get(session)")
+
+
 def test_only_errors_module_uses_http_exceptions() -> None:
     """Raise an AppError from app.errors instead of HTTPException."""
     found = [

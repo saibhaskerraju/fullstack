@@ -34,7 +34,11 @@ Read `decision/005-api-conventions.md` and, if the app has a database,
 - Raise `NotFoundError`/`ConflictError` (or a new `AppError` subclass with a
   status) instead of `HTTPException`.
 - Lists return `Page[<Thing>Read]` and take `params: PageQuery`.
-- Outbound HTTP uses `httpx.AsyncClient`.
+- Outbound HTTP uses `httpx.AsyncClient`. Only `app/settings.py` reads the
+  environment. `task codeql` checks both.
+- A service that writes logs what it did after the commit, with the id only:
+  `logger.info("todo created id=%s", todo.id)` (`tests/test_architecture.py`).
+- Use `logger.debug` for detail that is off by default (`LOG_LEVEL`).
 - Logs carry sizes, ids and timings, never user content. Wrap expensive work in
   `tracer.start_as_current_span` (ADR-001).
 - Type hints on everything; `ty` runs with every rule as an error.

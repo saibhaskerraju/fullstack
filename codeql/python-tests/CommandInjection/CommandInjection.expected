@@ -1,0 +1,10 @@
+edges
+| bad.py:9:16:9:19 | ControlFlowNode for host | bad.py:10:5:10:11 | ControlFlowNode for command | provenance |  |
+| bad.py:10:5:10:11 | ControlFlowNode for command | bad.py:11:20:11:26 | ControlFlowNode for command | provenance |  |
+nodes
+| bad.py:9:16:9:19 | ControlFlowNode for host | semmle.label | ControlFlowNode for host |
+| bad.py:10:5:10:11 | ControlFlowNode for command | semmle.label | ControlFlowNode for command |
+| bad.py:11:20:11:26 | ControlFlowNode for command | semmle.label | ControlFlowNode for command |
+subpaths
+#select
+| bad.py:11:20:11:26 | ControlFlowNode for command | bad.py:9:16:9:19 | ControlFlowNode for host | bad.py:11:20:11:26 | ControlFlowNode for command | This command line depends on a $@. | bad.py:9:16:9:19 | ControlFlowNode for host | user-provided value |

@@ -1,0 +1,9 @@
+# What CodeQL does not look at. Only a person changes this file.
+paths-ignore:
+  - "**/node_modules/**"
+  - "**/.next/**"
+  - "**/.venv/**"
+  - "**/tests/**"
+  - "**/e2e/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"

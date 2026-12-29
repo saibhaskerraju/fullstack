@@ -1,0 +1,7 @@
+name: app/python-tests
+version: 1.0.0
+dependencies:
+  app/python-policy: "*"
+  codeql/python-queries: "*"
+extractor: python
+tests: .

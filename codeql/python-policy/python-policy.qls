@@ -1,0 +1,5 @@
+- description: CodeQL's own security rules for Python, and this app's rules
+- import: codeql-suites/python-security-extended.qls
+  from: codeql/python-queries
+- queries: queries
+  from: app/python-policy

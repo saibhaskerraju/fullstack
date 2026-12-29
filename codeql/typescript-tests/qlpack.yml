@@ -1,0 +1,6 @@
+name: app/typescript-tests
+version: 1.0.0
+dependencies:
+  app/typescript-policy: "*"
+extractor: javascript
+tests: .

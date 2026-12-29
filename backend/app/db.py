@@ -14,14 +14,19 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
-from app import settings
+from app import query_tracing, settings
 
 
 class Base(DeclarativeBase):
     """Base class for ORM models mapped onto Flyway-created tables."""
 
 
-engine: AsyncEngine = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
+engine: AsyncEngine = create_async_engine(
+    settings.DATABASE_URL,
+    pool_pre_ping=True,
+    hide_parameters=True,  # keeps query values out of error messages and logs
+)
+query_tracing.install(engine)
 session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
 

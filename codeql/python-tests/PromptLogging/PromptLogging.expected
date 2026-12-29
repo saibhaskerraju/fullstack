@@ -1,0 +1,2 @@
+| bad.py:7:31:7:36 | ControlFlowNode for prompt | This logs 'prompt'. Log its size instead. |
+| bad.py:9:17:9:20 | ControlFlowNode for text | This logs 'user_message'. Log its size instead. |

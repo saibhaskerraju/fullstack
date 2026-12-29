@@ -70,13 +70,14 @@ def _configure_logging() -> None:
         handler.setFormatter(AccessFormatter(_ACCESS_FORMAT, use_colors=use_colors))
 
     root = logging.getLogger()
-    root.setLevel(logging.INFO)
+    root.setLevel(settings.LOG_LEVEL)
     if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
         handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(DefaultFormatter("%(levelprefix)s %(message)s"))
         root.addHandler(handler)
 
-    logging.getLogger("azure").setLevel(logging.WARNING)
+    # The exporter logs its own work; never let it below WARNING.
+    logging.getLogger("azure").setLevel(max(logging.WARNING, settings.LOG_LEVEL))
 
 
 def setup(app: FastAPI) -> None:
