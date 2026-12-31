@@ -1,0 +1,37 @@
+info:
+  name: "AC2: a duplicate title is a 409, not a 500"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{backend_baseurl}}/api/v1/todos"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "bruno chain"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "409"
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/problem+json
+    - expression: res.body.title
+      operator: eq
+      value: Conflict
+    - expression: res.body.detail
+      operator: contains
+      value: already exists
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

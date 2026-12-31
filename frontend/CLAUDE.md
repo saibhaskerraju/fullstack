@@ -65,8 +65,14 @@ Tests in `e2e/`, run against the real stack with `task e2e`.
   and delete, with a `test.step` per user action.
 - **Locators**: user-facing only — `getByRole`, `getByLabel`, `getByText`. Never
   a CSS class or XPath: the DOM changes and the test breaks for no reason.
+  Scope `getByRole("alert")` to `getByRole("main")`: Next.js adds its own
+  `role="alert"` route announcer to every page, so an unscoped one matches two
+  elements and fails strict mode.
 - **Assertions**: always awaited and web-first — `await expect(locator).toBeVisible()`.
   A bare `isVisible()` does not wait a single second. Never `waitForTimeout`.
+  For an input whose state comes from the server, `click()` then
+  `await expect(...).toBeChecked()`; `check()` verifies the state at once and
+  fails, because React puts a controlled box back until the refetch lands.
 - **Data**: Playwright gives every test an isolated browser context but never an
   isolated database, and the stack keeps a persistent volume. Derive every name
   the test writes from `testInfo.parallelIndex` so parallel workers cannot

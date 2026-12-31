@@ -1,11 +1,13 @@
 """Shared API shapes: RFC 9457 problem details and offset pagination."""
 
-from typing import Annotated
+from http import HTTPStatus
+from typing import Annotated, Any
 
 from fastapi import Query
 from pydantic import BaseModel, Field
 
 MAX_PAGE_SIZE = 100
+PROBLEM_MEDIA_TYPE = "application/problem+json"
 
 
 class Problem(BaseModel):
@@ -16,6 +18,20 @@ class Problem(BaseModel):
     status: int
     detail: str | None = None
     errors: list[dict[str, object]] | None = None
+
+
+def problems(*statuses: HTTPStatus) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI ``responses`` for the errors a route can return.
+
+    Without this a generated client sees only the success shape. Pass it to the
+    decorator: ``@router.get("/{id}", responses=problems(HTTPStatus.NOT_FOUND))``.
+    Naming ``Problem`` here is what puts it in the document's components; the
+    media type is set for every error at once in ``app.main``.
+    """
+    return {
+        int(status): {"model": Problem, "description": status.phrase}
+        for status in statuses
+    }
 
 
 class PageParams(BaseModel):

@@ -1,0 +1,31 @@
+info:
+  name: "AC3: a deleted todo is not found"
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{backend_baseurl}}/api/v1/todos/{{todo_id}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/problem+json
+    - expression: res.body.title
+      operator: eq
+      value: Not Found
+    - expression: res.body.detail
+      operator: contains
+      value: No todo with id
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

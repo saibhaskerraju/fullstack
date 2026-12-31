@@ -1,0 +1,33 @@
+info:
+  name: "AC6: the list is a page with a total"
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{backend_baseurl}}/api/v1/todos?limit=1&offset=0"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.items
+      operator: isArray
+    - expression: res.body.limit
+      operator: eq
+      value: "1"
+    - expression: res.body.offset
+      operator: eq
+      value: "0"
+    - expression: res.body.total
+      operator: gte
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

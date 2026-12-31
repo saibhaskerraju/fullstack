@@ -194,7 +194,7 @@ tasks:
       - task: build-dev
       - "{{.TEST}} run --rm --no-deps api-test python scripts/export_openapi.py"
       # >>> layer:web
-      - "{{.TEST}} run --rm web-test sh -c '/app/node_modules/.bin/openapi-typescript ../contract/openapi.json -o lib/api/schema.d.ts && /app/node_modules/.bin/prettier --write lib/api/schema.d.ts'"
+      - "{{.TEST}} run --rm web-test sh -c '/app/node_modules/.bin/openapi-typescript ../contract/openapi.json --default-non-nullable=false -o lib/api/schema.d.ts && /app/node_modules/.bin/prettier --write lib/api/schema.d.ts'"
       # <<< layer:web
 
   contract:

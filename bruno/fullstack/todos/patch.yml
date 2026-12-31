@@ -1,0 +1,35 @@
+info:
+  name: "AC4: patch changes only the fields the body names"
+  type: http
+  seq: 4
+
+http:
+  method: PATCH
+  url: "{{backend_baseurl}}/api/v1/todos/{{todo_id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "done": true
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.done
+      operator: eq
+      value: "true"
+    # Untouched by the request, so still what create set.
+    - expression: res.body.title
+      operator: eq
+      value: bruno chain
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -18,10 +18,19 @@ const routeOf = (page: string): string => {
   return `/${segments.join("/")}`;
 };
 
+/**
+ * The static routes a spec can navigate to by name.
+ *
+ * A dynamic route's path is only known at runtime, so a spec reaches it by
+ * following a link rather than by `goto`. Those are covered instead by the
+ * operation-coverage gate, which fails when the endpoint behind the screen is
+ * never called.
+ */
 const pageRoutes = (): string[] =>
   readdirSync(PAGES_DIR, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith("page.tsx"))
-    .map(routeOf);
+    .map(routeOf)
+    .filter((route) => !route.includes("["));
 
 const specText = (): string =>
   readdirSync(E2E_DIR, { recursive: true, encoding: "utf8" })
@@ -45,9 +54,11 @@ describe("route coverage standard", () => {
     ).toEqual([]);
   });
 
-  it("recognises a dynamic route and a route group", () => {
+  it("recognises a route group and leaves dynamic routes out", () => {
     expect(routeOf("page.tsx")).toBe("/");
     expect(routeOf("todos/page.tsx")).toBe("/todos");
     expect(routeOf("(marketing)/about/page.tsx")).toBe("/about");
+    expect(routeOf("todos/[id]/page.tsx")).toBe("/todos/[id]");
+    expect(pageRoutes()).not.toContain("/todos/[id]");
   });
 });

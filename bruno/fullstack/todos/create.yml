@@ -1,0 +1,44 @@
+info:
+  name: "AC1: create returns 201 with a Location header"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{backend_baseurl}}/api/v1/todos"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "bruno chain"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+    - expression: res.body.title
+      operator: eq
+      value: bruno chain
+    - expression: res.body.done
+      operator: eq
+      value: "false"
+    - expression: res.body.id
+      operator: isString
+    # Only a real server shows this: pytest's in-process client never sets it.
+    - expression: res.headers['location']
+      operator: isDefined
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("todo_id", res.body.id);
+        bru.setVar("todo_location", res.headers["location"]);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

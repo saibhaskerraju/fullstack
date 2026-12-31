@@ -101,6 +101,11 @@ services:
     working_dir: /src/frontend
     volumes:
       - .:/src
+      # Hide any node_modules a developer installed on the host: the image bakes
+      # its own at /app/node_modules, reachable from any cwd through the
+      # /node_modules symlink. Without this, Node resolves some packages from the
+      # host tree and some from the image and React sees two copies of itself.
+      - /src/frontend/node_modules
     command:
       - /app/node_modules/.bin/vitest
       - run

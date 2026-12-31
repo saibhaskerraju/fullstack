@@ -1,5 +1,9 @@
 "use client";
 
+// >>> layer:template
+import Link from "next/link";
+
+// <<< layer:template
 import {
   Card,
   // >>> layer:api
@@ -30,6 +34,14 @@ export default function Home() {
             backend):
           </p>
           <HealthStatus />
+          {/* >>> layer:template */}
+          <p>
+            <Link href="/todos" className="underline">
+              Todos
+            </Link>
+            , the worked example `task init` removes.
+          </p>
+          {/* <<< layer:template */}
         </CardContent>
         {/* <<< layer:api */}
       </Card>

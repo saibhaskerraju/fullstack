@@ -64,7 +64,29 @@ LAYER_PATHS = {
         "decision/007-codeql.md",
         "decision/008-test-tiers.md",
     ],
-    "template": ["scripts/init.py", "scripts/test_init.py", "scripts/__pycache__"],
+    # Always removed: the template's own tooling, and the worked example every
+    # layer's CLAUDE.md documents. An app starts with no resource of its own.
+    "template": [
+        "scripts/init.py",
+        "scripts/test_init.py",
+        "scripts/__pycache__",
+        "docs/plans/test-tiers.md",
+        "db/migrations/V002__create_todos.sql",
+        "backend/app/models/todos.py",
+        "backend/app/schemas/todos.py",
+        "backend/app/repositories/todos.py",
+        "backend/app/services/todos.py",
+        "backend/app/routers/todos.py",
+        "backend/tests/db/test_todos.py",
+        "bruno/fullstack/todos",
+        "frontend/lib/api/todos.ts",
+        "frontend/lib/api/todos.test.ts",
+        "frontend/app/todos",
+        "frontend/components/todo-form.tsx",
+        "frontend/components/todo-list.tsx",
+        "frontend/components/todo-list.test.tsx",
+        "frontend/e2e/todos.spec.ts",
+    ],
 }
 
 
