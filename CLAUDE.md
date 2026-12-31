@@ -76,5 +76,17 @@ Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,
 Run `task --list`. All commands run in Docker; the host needs Docker, Task and
 pre-commit only.
 
+`/verify` runs every gate in order and reports what each one printed.
+
+## Claude Code configuration
+`.claude/settings.json` is committed and holds what the harness enforces rather
+than what an agent is asked to remember: the commit and PR attribution, an
+allowlist for this repo's own commands, a refusal to read or edit any
+`.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
+each file written. That hook formats one file with the same tools pre-commit
+uses, so `task check` does not fail on formatting. Its image versions are pinned
+in both places; bump them together. Personal overrides go in
+`.claude/settings.local.json`, which is gitignored.
+
 ## Commits
 Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.

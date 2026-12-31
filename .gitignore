@@ -205,3 +205,7 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Claude Code: the project settings and hooks are committed; a developer's own
+# overrides are not.
+.claude/settings.local.json

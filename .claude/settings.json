@@ -1,0 +1,41 @@
+{
+  "attribution": {
+    "commit": "Co-Authored-By: Claude <noreply@anthropic.com>",
+    "pr": "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(task *)",
+      "Bash(pre-commit run *)",
+      "Bash(docker compose *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(git worktree list*)"
+    ],
+    "ask": ["Bash(git push*)"],
+    "deny": [
+      "Read(**/.env.local)",
+      "Edit(**/.env.local)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I .claude/hooks/format.py",
+            "timeout": 180,
+            "statusMessage": "Formatting"
+          }
+        ]
+      }
+    ]
+  }
+}
