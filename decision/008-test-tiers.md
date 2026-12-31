@@ -36,6 +36,12 @@ end-to-end — of which an app has those its layers give it:
 proves a behaviour, the higher tier is authoritative and the lower one may stay
 shallow. This is what keeps three suites from becoming three copies.
 
+<!-- >>> layer:api -->
+All three answer whether a behaviour is correct. ADR-009 adds a fourth tier,
+performance, which answers how long it takes; it is run by `task perf` and is
+deliberately outside `task verify`, so it is not one of the tiers above.
+<!-- <<< layer:api -->
+
 `task verify` runs them cheapest-first, so a failure is diagnosed at the layer
 where it is easiest to read:
 
@@ -105,6 +111,9 @@ The coverage thresholds in ADR-006 stand: 80% of the backend and 80% of the
 frontend, measured by `task test` alone. Bruno and Playwright run out of process
 against the production image and contribute nothing to either number, as
 end-to-end tests already did not.
+<!-- >>> layer:api -->
+k6 does not either, for the same reason.
+<!-- <<< layer:api -->
 
 ## Consequences
 

@@ -47,6 +47,7 @@ LAYER_PATHS = {
         "frontend/components/health-status.tsx",
         "frontend/components/health-status.test.tsx",
         "decision/005-api-conventions.md",
+        "decision/009-performance-tier.md",
     ],
     "web": [
         "frontend",
