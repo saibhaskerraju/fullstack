@@ -19,6 +19,12 @@ runtime:
     - expression: res.body.title
       operator: eq
       value: bruno chain
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
   scripts:
     - type: tests
       code: |-

@@ -30,6 +30,12 @@ runtime:
     # Only a real server shows this: pytest's in-process client never sets it.
     - expression: res.headers['location']
       operator: isDefined
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
   scripts:
     - type: after-response
       code: |-
