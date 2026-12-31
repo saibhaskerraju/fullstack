@@ -54,6 +54,10 @@ unit (pytest)  <  integration (Bruno)  <  end-to-end (Playwright)
 Where a higher tier proves a behaviour, that tier is authoritative and the lower
 one may stay shallow. Do not prove the same thing twice.
 
+A fourth tier, performance (k6, `task perf`), sits outside that ladder and
+outside `task verify`: the tiers above answer whether a response is correct,
+k6 answers how long it takes (`decision/009-performance-tier.md`).
+
 ### Unit tier: pytest
 - What it owns: pure logic, and anything a real request cannot show — settings
   that fail fast, `PageParams` bounds, error-to-status mapping, a service's
@@ -64,7 +68,7 @@ one may stay shallow. Do not prove the same thing twice.
   test runs in a transaction that is rolled back, against a real Postgres
   migrated by Flyway. Do not mock the database.
 - `task test` fails below 80% coverage (`pytest --cov` in the dev container).
-  Bruno and Playwright count towards neither limit.
+  Bruno, Playwright and k6 count towards neither limit.
 - Name tests `test_<what>_<condition>_<expected>`; docstring starts with the
   acceptance criterion id, e.g. `"""AC3: ..."""`.
 
@@ -83,8 +87,93 @@ one may stay shallow. Do not prove the same thing twice.
   `type: after-response` with `bru.setVar` to chain an id into later requests.
 - `info.name` starts with the acceptance criterion id, e.g.
   `name: "AC3: create invoice returns 201 and Location"`.
+- **Every request also asserts `res.responseTime` against
+  `{{max_response_ms}}`**, which both environments define.
+  `tests/test_bruno_collection.py` fails if one does not. It is a tripwire for
+  an endpoint that has collapsed, deliberately loose because a cold container's
+  first request is always slow — not a latency target, and not a percentile:
+  Bruno asserts per request and never across a run.
+- A collection-level or folder-level script would cover a new request without
+  it being touched, but `usebruno/cli` does not honour one in the
+  OpenCollection YAML format; four placements were measured and none ran. Put
+  the assertion in the request.
 - Run it with `task bruno`, which brings up its own stack and tears it down
   with its volumes. Never point it at a stack another tier is using.
+
+### Performance tier: k6
+
+Read `decision/009-performance-tier.md`. One script per resource at the root of
+`perf/`; `task perf` runs every `perf/*.js`, so a new script needs no wiring.
+`perf/smoke.js` loads the health endpoints and runs in any app.
+
+- **Import the shape, do not declare it.** `perf/lib/config.js` owns the
+  executor, the thresholds and the summary; `lib/data.js` owns unique test data;
+  `lib/checks.js` owns the checks.
+- **Arrival rate, never a fixed pool of virtual users.** A pool waits for its
+  responses, so a slowdown reduces offered load and the system flatters itself.
+- **Unique data per virtual user and iteration**, via `uniqueText()`. A shared
+  value on a column with a unique constraint measures the constraint and fills
+  the error rate with 409s that look like a fault.
+- **Separate scenarios for reads and writes**, tagged. Averaging them describes
+  neither.
+- **Clean up what an iteration creates.** The stack is thrown away afterwards,
+  but a scenario that only grows the table ends up measuring the table.
+- **Never fake a response.** k6 hits the API in its production image, as every
+  tier above the unit tier does.
+- **A scenario is written for an acceptance criterion that states a performance
+  requirement**, not for every endpoint. There is no coverage gate here on
+  purpose.
+- Thresholds are wide by default and catch only a collapse. A real target is
+  written from an observed baseline; once written, it is met by making the
+  system faster, never by moving the number.
+
+```js
+// perf/<resources>.js
+import http from "k6/http";
+
+import { BASE_URL, scenario, summarize } from "./lib/config.js";
+import { expectJsonField, expectStatus } from "./lib/checks.js";
+import { uniqueText } from "./lib/data.js";
+
+const JSON_HEADERS = { headers: { "Content-Type": "application/json" } };
+const base = scenario();
+
+export const options = {
+  ...base,
+  scenarios: {
+    reads: { ...base.scenarios.steady, exec: "readPath", tags: { path: "read" } },
+    writes: {
+      ...base.scenarios.steady,
+      exec: "writePath",
+      tags: { path: "write" },
+      rate: Math.max(1, Math.round(base.scenarios.steady.rate / 10)),
+    },
+  },
+};
+
+export function readPath() {
+  expectJsonField(http.get(`${BASE_URL}/api/v1/<resources>?limit=20`), 200, "items");
+}
+
+export function writePath() {
+  const body = JSON.stringify({ <field>: uniqueText("perf") });
+  const created = http.post(`${BASE_URL}/api/v1/<resources>`, body, JSON_HEADERS);
+  if (!expectJsonField(created, 201, "id")) {
+    return;
+  }
+  const url = `${BASE_URL}/api/v1/<resources>/${created.json("id")}`;
+  expectStatus(http.patch(url, JSON.stringify({ <field>: true }), JSON_HEADERS), 200);
+  expectStatus(http.del(url), 204);
+}
+
+export function handleSummary(data) {
+  return summarize(data, "<resources>");
+}
+```
+
+No gate lints or formats `perf/*.js`: prettier and eslint are scoped to
+`frontend/`, and prettier runs from an image the web layer owns. Match the
+style of the files already there.
 
 ## After changing the API
 Run `task contract:update` and commit `contract/openapi.json` (and the

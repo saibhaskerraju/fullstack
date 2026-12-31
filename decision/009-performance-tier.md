@@ -62,6 +62,10 @@ written from an observed baseline, per endpoint, once one exists.
 Once a threshold states a real target, ADR-006's rule applies to it in full: it
 is raised by making the system faster, never by moving the number.
 
+One threshold is not about latency and is not negotiable: the `checks` rate. A
+failed k6 check does not fail a run on its own, so without it a response that
+arrives quickly with the wrong body is reported as fast and the run passes.
+
 ### Rules for a scenario
 
 - **The stack is real.** k6 runs against the API in its production image.
@@ -70,9 +74,10 @@ is raised by making the system faster, never by moving the number.
 - **`task perf` brings up its own stack and tears it down with its volumes.** A
   load run leaves thousands of rows behind, and a later tier asserts an empty
   state.
-- **Test data is unique per virtual user and iteration**, from k6's `__VU` and
-  `__ITER`. Concurrent writes to a column with a unique constraint otherwise
-  measure the constraint.
+- **Test data is unique per virtual user and iteration**, from the
+  `k6/execution` module (`exec.vu.idInTest`, `exec.scenario.iterationInTest`);
+  the older `__VU` and `__ITER` globals are discouraged. Concurrent writes to a
+  column with a unique constraint otherwise measure the constraint.
 - **Scenario shape and thresholds come from `perf/lib/config.js`**, so the house
   style is a function call rather than a convention each new script must
   remember.

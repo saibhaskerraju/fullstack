@@ -52,6 +52,10 @@ function thresholds(overrides = {}) {
   return {
     http_req_failed: [`rate<${num("PERF_MAX_ERROR_RATE", 0.01)}`],
     http_req_duration: [`p(95)<${num("PERF_P95_MS", 5000)}`],
+    // A failed check does not fail a k6 run on its own — only a threshold does.
+    // Without this, a 200 carrying the wrong body would be reported as fast and
+    // the run would pass.
+    checks: [`rate>${num("PERF_MIN_CHECK_RATE", 0.99)}`],
     ...overrides,
   };
 }

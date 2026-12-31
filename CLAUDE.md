@@ -39,11 +39,18 @@ approved spec asks for it.
   at least 80% of backend and frontend code covered
 <!-- >>> layer:api -->
 - `task contract`: `contract/openapi.json` and the generated frontend types are current
+- `task bruno`: the Bruno collection against the API as it ships, on its own stack
 <!-- <<< layer:api -->
 <!-- >>> layer:web -->
 - `task e2e`: Playwright against the running stack
 <!-- <<< layer:web -->
 
+<!-- >>> layer:api -->
+`task perf` is **not** part of it. k6 measures latency percentiles, which depend
+on the machine, so it runs on demand and on a schedule instead
+(`decision/009-performance-tier.md`). Never add it to `task verify`.
+
+<!-- <<< layer:api -->
 <!-- >>> layer:code -->
 CodeQL scans the code too (`task codeql`, public repos only). The factory's gate
 runs it, so an agent does not. Its rules are in `codeql/README.md`: read them before
