@@ -83,9 +83,15 @@ pre-commit only.
 than what an agent is asked to remember: the commit and PR attribution, an
 allowlist for this repo's own commands, a refusal to read or edit any
 `.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
-each file written. That hook formats one file with the same tools pre-commit
+each file written. That hook formats those files with the same tools pre-commit
 uses, so `task check` does not fail on formatting. Its image versions are pinned
-in both places; bump them together. Personal overrides go in
+in both places; bump them together.
+
+The hook matches `Bash` as well as `Write|Edit`, because a heredoc that rewrites
+a file is as common here as an edit. That needs `bashEditDiffEnabled`, which is
+set here but which a project file can only turn on in auto and bypassPermissions
+modes; in default mode put it in `~/.claude/settings.json` too, or Bash-made
+edits go unformatted until pre-commit catches them. Personal overrides go in
 `.claude/settings.local.json`, which is gitignored.
 
 ## Commits
