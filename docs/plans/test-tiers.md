@@ -108,7 +108,7 @@ depend on it run.
 
 ## Phase 3 — wire it into verify
 
-9. `task bruno` in `Taskfile.yml`, inside a `>>> layer:api` block: bring up
+9. `task bruno` in `Taskfile.yml`, inside an api layer block: bring up
    `postgres`, `flyway` and `fastapi` only (no frontend) with `--wait`, run the
    collection, tear down with `--volumes` via `defer`.
 10. Insert `bruno` into `verify` between `contract` and `e2e`.
@@ -142,7 +142,7 @@ depend on it run.
     `frontend/components/todo-*.tsx`, `frontend/e2e/todos.spec.ts`.
 17. Add those paths to `LAYER_PATHS["template"]` in `scripts/init.py`, which
     `init` always removes. Wrap the three edits to files that stay in
-    `>>> layer:template` markers: the model import in `backend/app/models/__init__.py`,
+    template layer markers: the model import in `backend/app/models/__init__.py`,
     the nav link in `frontend/app/page.tsx`, and the example's rows in each
     `CLAUDE.md` layout table.
 18. Confirm `scripts/test_init.py` still passes and that a stripped tree

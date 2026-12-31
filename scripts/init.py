@@ -61,6 +61,7 @@ LAYER_PATHS = {
         "codeql",
         "compose.codeql.yml",
         "decision/007-codeql.md",
+        "decision/008-test-tiers.md",
     ],
     "template": ["scripts/init.py", "scripts/test_init.py", "scripts/__pycache__"],
 }

@@ -44,14 +44,47 @@ Read `decision/005-api-conventions.md` and, if the app has a database,
 - Type hints on everything; `ty` runs with every rule as an error.
 
 ## Tests
+
+Read `decision/008-test-tiers.md`. Three tiers, in this order of authority:
+
+```
+unit (pytest)  <  integration (Bruno)  <  end-to-end (Playwright)
+```
+
+Where a higher tier proves a behaviour, that tier is authoritative and the lower
+one may stay shallow. Do not prove the same thing twice.
+
+### Unit tier: pytest
+- What it owns: pure logic, and anything a real request cannot show — settings
+  that fail fast, `PageParams` bounds, error-to-status mapping, a service's
+  branches.
 - `pytest` + `httpx.AsyncClient` via the `client` fixture; mark async modules
   with `pytestmark = pytest.mark.anyio`.
 - Database tests use the `session` fixture from `tests/db/conftest.py`: each
   test runs in a transaction that is rolled back, against a real Postgres
   migrated by Flyway. Do not mock the database.
 - `task test` fails below 80% coverage (`pytest --cov` in the dev container).
+  Bruno and Playwright count towards neither limit.
 - Name tests `test_<what>_<condition>_<expected>`; docstring starts with the
   acceptance criterion id, e.g. `"""AC3: ..."""`.
+
+### Integration tier: Bruno
+- What it owns: every endpoint x every documented status code, over a real
+  socket into the production container — the status code itself, `Location` on
+  create, `application/problem+json` on every error, the `Page` envelope, and a
+  database constraint surfacing as 409. `pytest` drives the ASGI app in process
+  and can show none of these.
+- One `.yml` per request in `bruno/<app>/<resource>/`, OpenCollection YAML, in
+  `seq` order so the folder runs as a chain: create, get, list, patch, get
+  again, delete, get 404, then the negative cases.
+- **Every request asserts.** A request with no assertions passes as long as it
+  got a response. Prefer declarative `runtime.assertions`; use
+  `runtime.scripts` with `type: tests` only where the check needs logic, and
+  `type: after-response` with `bru.setVar` to chain an id into later requests.
+- `info.name` starts with the acceptance criterion id, e.g.
+  `name: "AC3: create invoice returns 201 and Location"`.
+- Run it with `task bruno`, which brings up its own stack and tears it down
+  with its volumes. Never point it at a stack another tier is using.
 
 ## After changing the API
 Run `task contract:update` and commit `contract/openapi.json` (and the

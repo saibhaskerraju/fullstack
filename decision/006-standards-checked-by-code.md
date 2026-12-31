@@ -23,6 +23,8 @@ whoever wrote or reviewed the change.
 - **Backend function size** (ruff): at most 10 branches (`C90`) and 30
   statements (`PLR0915`) per function. `print` is banned (`T20`).
 - **Backend coverage** (pytest-cov): at least 80% of lines and branches.
+- **API behaviour** (`task bruno`): every request in the collection asserts, and
+  the task fails on the first that does not hold (ADR-008).
 <!-- <<< layer:api -->
 <!-- >>> layer:web -->
 - **Frontend function size** (ESLint): at most 10 branches and 80 lines per
@@ -31,9 +33,17 @@ whoever wrote or reviewed the change.
   `lib/log.ts`, and no `axios` import outside `lib/api/`.
 - **Frontend coverage** (Vitest, v8): at least 80% of lines, branches,
   functions and statements. End-to-end tests do not count towards it.
+<!-- >>> layer:api -->
+- **Operation coverage** (`task e2e`): every operation in
+  `contract/openapi.json` is exercised by at least one Playwright test, health
+  probes excepted. This is the end-to-end tier's measure in place of a coverage
+  percentage (ADR-008).
+<!-- <<< layer:api -->
 <!-- <<< layer:web -->
 
-Coverage leaves out telemetry, generated code and code from other tools.
+Coverage leaves out telemetry, generated code and code from other tools. The
+80% limits above are the unit tier's alone: Bruno and Playwright run out of
+process against the production image and count towards neither (ADR-008).
 
 ## Consequences
 

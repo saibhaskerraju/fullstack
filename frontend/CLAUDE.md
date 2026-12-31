@@ -37,10 +37,45 @@ do not log it again in `lib/api/<resource>.ts`.
 Keep `components/app-insights-provider.tsx` (root `CLAUDE.md`).
 
 ## Tests
+
+Read `decision/008-test-tiers.md`. Three tiers, in this order of authority:
+
+```
+unit (Vitest)  <  integration (Bruno)  <  end-to-end (Playwright)
+```
+
+Where a higher tier proves a behaviour, that tier is authoritative and the lower
+one may stay shallow. Do not prove the same thing twice.
+
+### Unit tier: Vitest
 - Vitest + Testing Library, next to the code: `<file>.test.ts(x)`. Mock
   `lib/api/<resource>` modules, not axios.
-- `task test` fails below 80% coverage; Playwright tests do not count. Every
-  page and component you add gets a Vitest test.
-- Playwright end-to-end tests in `e2e/`, at least one per acceptance
-  criterion, title starting with the id: `test("AC2: ...", ...)`. They run
-  against the real stack with `task e2e`.
+- `task test` fails below 80% coverage; Playwright and Bruno count towards
+  neither limit. Every page and component you add gets a Vitest test.
+- What it owns that no other tier can: the loading and error states of a
+  component, and `describeError`. A real browser against a healthy backend
+  cannot reach them without mocking, which the end-to-end tier forbids.
+
+### End-to-end tier: Playwright
+Tests in `e2e/`, run against the real stack with `task e2e`.
+
+- **What to write**: one test per acceptance criterion, title starting with the
+  id — `test("AC2: ...", ...)`; one per reachable state of each screen (success
+  and empty always); and one journey per resource covering create, read, update
+  and delete, with a `test.step` per user action.
+- **Locators**: user-facing only — `getByRole`, `getByLabel`, `getByText`. Never
+  a CSS class or XPath: the DOM changes and the test breaks for no reason.
+- **Assertions**: always awaited and web-first — `await expect(locator).toBeVisible()`.
+  A bare `isVisible()` does not wait a single second. Never `waitForTimeout`.
+- **Data**: Playwright gives every test an isolated browser context but never an
+  isolated database, and the stack keeps a persistent volume. Derive every name
+  the test writes from `testInfo.parallelIndex` so parallel workers cannot
+  collide, and never assert an absolute row count — `toContainText`, not "exactly
+  one".
+- **No mocking our own API.** `page.route()` is for genuine third parties only.
+  Intercepting `/api/*` removes the only thing this tier exists for; an error
+  state that needs a failing backend belongs in the unit tier.
+- **Operation coverage**: every operation in `contract/openapi.json` must be
+  exercised by at least one test, health probes excepted. The teardown project
+  fails the run and names any operation nothing called, so a new endpoint with no
+  screen behind it cannot pass.
