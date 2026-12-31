@@ -50,6 +50,49 @@ services:
       flyway-test:
         condition: service_completed_successfully
     # <<< layer:db
+
+  # The API as it ships, for `task bruno`: the production image on a real socket,
+  # not the in-process ASGI client pytest uses. No published port, so it never
+  # clashes with a running stack.
+  api-served:
+    profiles: ["bruno"]
+    image: fullstack-backend
+    build:
+      context: backend/.
+      dockerfile: Dockerfile
+    environment:
+      ENV_MODE: local
+      LOG_LEVEL: INFO
+      PORT: "8000"
+      HOST: 0.0.0.0
+      OTEL_SERVICE_NAMESPACE: fullstack
+      OTEL_SERVICE_NAME: backend
+      # >>> layer:db
+      DATABASE_URL: postgresql+psycopg://app:test-only@postgres-test:5432/app_test
+      # <<< layer:db
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:8000/api/health || exit 1"]
+      interval: 2s
+      timeout: 5s
+      start_period: 15s
+      retries: 30
+    # >>> layer:db
+    depends_on:
+      flyway-test:
+        condition: service_completed_successfully
+    # <<< layer:db
+
+  # Bruno runner. The official image's entrypoint is already `bru` and it expects
+  # the collection at /bruno, so there is no image of ours to build.
+  bruno:
+    profiles: ["bruno"]
+    image: usebruno/cli:4.1
+    volumes:
+      - ./bruno/fullstack:/bruno
+    command: ["run", "-r", "--env", "ci", "--bail"]
+    depends_on:
+      api-served:
+        condition: service_healthy
   # <<< layer:api
 
   # >>> layer:web

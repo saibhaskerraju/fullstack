@@ -149,12 +149,13 @@ tasks:
   # Quality gates. `task verify` is the definition of done.
   # ---------------------------------------------------------------------------
   verify:
-    desc: Every gate - checks, tests, API contract and end-to-end tests
+    desc: Every gate - checks, unit tests, API contract, integration and end-to-end tests
     cmds:
       - task: check
       - task: test
       # >>> layer:api
       - task: contract
+      - task: bruno
       # <<< layer:api
       # >>> layer:web
       - task: e2e
@@ -201,6 +202,19 @@ tasks:
     cmds:
       - task: contract:update
       - git diff --exit-code -- contract/ frontend/lib/api/schema.d.ts
+
+  bruno:
+    desc: Run the Bruno collection against the API as it ships, on a throwaway stack
+    deps: [_docker]
+    cmds:
+      # The test stack, not the app stack: its Postgres is a tmpfs with no
+      # published port, so tearing it down destroys no developer's data.
+      - defer: "{{.TEST}} --profile bruno down --volumes --remove-orphans"
+      # >>> layer:db
+      - "{{.TEST}} run --rm --build flyway-test"
+      # <<< layer:db
+      - "{{.TEST}} --profile bruno up --build --detach --wait api-served"
+      - "{{.TEST}} --profile bruno run --rm bruno"
   # <<< layer:api
 
   # >>> layer:web

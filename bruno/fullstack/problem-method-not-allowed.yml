@@ -1,0 +1,35 @@
+info:
+  name: problem-method-not-allowed
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{backend_baseurl}}/api/health"
+  body:
+    type: json
+    data: |-
+      {}
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "405"
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/problem+json
+    - expression: res.body.title
+      operator: eq
+      value: Method Not Allowed
+    - expression: res.body.status
+      operator: eq
+      value: "405"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,5 @@
+name: ci
+variables:
+  - name: backend_baseurl
+    value: http://api-served:8000
+    description: The API's name on the test stack's network, used by `task bruno`.

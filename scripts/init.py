@@ -32,6 +32,7 @@ LAYER_PATHS = {
         "backend/app/query_tracing.py",
         "backend/app/routers/database_health.py",
         "backend/tests/db",
+        "bruno/fullstack/health-db.yml",
         "decision/002-database-postgres-flyway-sqlalchemy.md",
     ],
     "api": [

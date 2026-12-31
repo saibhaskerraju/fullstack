@@ -8,6 +8,17 @@ http:
   url: "{{backend_baseurl}}/api/health"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/json
+    - expression: res.body.message
+      operator: isString
+
 settings:
   encodeUrl: true
   timeout: 0

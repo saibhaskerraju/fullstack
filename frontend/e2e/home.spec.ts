@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+// `./fixtures`, never "@playwright/test" directly: that is what records the
+// API calls the operation-coverage gate checks (decision/008).
+import { expect, test } from "./fixtures";
 
 const TITLE = "Fullstack";
 
