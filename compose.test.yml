@@ -55,7 +55,8 @@ services:
   # not the in-process ASGI client pytest uses. No published port, so it never
   # clashes with a running stack.
   api-served:
-    profiles: ["bruno"]
+    # Both runners load the API as it ships; neither needs a frontend.
+    profiles: ["bruno", "perf"]
     image: fullstack-backend
     build:
       context: backend/.
@@ -81,6 +82,28 @@ services:
       flyway-test:
         condition: service_completed_successfully
     # <<< layer:db
+
+  # k6 runner, outside `task verify` (ADR-009). Percentiles, not pass or fail.
+  k6:
+    profiles: ["perf"]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ./perf:/perf
+    working_dir: /perf
+    environment:
+      BASE_URL: http://api-served:8000
+      # Overridable: the same script is a ten-second smoke here and a long run
+      # on a schedule. Defaults catch a collapse, not a latency target (ADR-009).
+      PERF_RATE: "${PERF_RATE:-20}"
+      PERF_DURATION: "${PERF_DURATION:-20s}"
+      PERF_P95_MS: "${PERF_P95_MS:-5000}"
+      PERF_MAX_ERROR_RATE: "${PERF_MAX_ERROR_RATE:-0.01}"
+    # The image's entrypoint is already `k6`, so there is no Dockerfile, no
+    # package.json and no lockfile to keep.
+    command: ["run", "smoke.js"]
+    depends_on:
+      api-served:
+        condition: service_healthy
 
   # Bruno runner. The official image's entrypoint is already `bru` and it expects
   # the collection at /bruno, so there is no image of ours to build.
