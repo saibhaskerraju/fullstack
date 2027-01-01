@@ -181,11 +181,12 @@ Run `task --list`. Every command runs in Docker.
 
 | Command | Purpose |
 |---|---|
-| `task verify` | Every gate: `check`, `test`, `contract`, `e2e` (the definition of done) |
+| `task verify` | Every gate: `check`, `test`, `contract`, `bruno`, `e2e` (the definition of done) |
 | `task check` | pre-commit gates on all files |
 | `task test` | Each layer's tests; backend tests run against a fresh Flyway-migrated Postgres |
 | `task contract` / `task contract:update` | Check / regenerate `contract/openapi.json` and the frontend types |
-| `task e2e` | Start the stack and run Playwright against it |
+| `task bruno` | Run the Bruno collection against the API on a throwaway stack |
+| `task e2e` | Start the stack and run Playwright against it; pictures go to `frontend/test-results/screens/` |
 <!-- >>> layer:code -->
 | `task codeql` / `task codeql:test` | Scan the code with CodeQL (public repos only) / test its rules ([codeql/README.md](codeql/README.md)) |
 <!-- <<< layer:code -->

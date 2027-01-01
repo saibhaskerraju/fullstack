@@ -40,6 +40,9 @@ jobs:
       # >>> layer:api
       - name: API contract is up to date
         run: task contract
+
+      - name: API integration tests
+        run: task bruno
       # <<< layer:api
 
       # >>> layer:web

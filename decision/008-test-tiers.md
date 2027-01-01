@@ -100,6 +100,10 @@ depend on it.
   Playwright isolates the browser context for every test but never the database,
   and `compose.yml` keeps a persistent volume, so parallel tests that write will
   collide otherwise. List assertions never assert absolute counts.
+- **Each passing test leaves a picture of its last screen** in
+  `frontend/test-results/screens/`, which is not committed. Assertions cannot see
+  an overlapping or unstyled layout; a reviewer can. The pictures are not compared
+  with earlier ones: that would fail on every intended change.
 - Setup and teardown use project dependencies, not `globalSetup` and
   `globalTeardown`, which Playwright documents as lacking features. `task e2e`
   never passes `--no-deps`, which would silently skip teardown and so the gate.

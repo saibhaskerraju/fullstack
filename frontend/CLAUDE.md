@@ -63,6 +63,9 @@ Tests in `e2e/`, run against the real stack with `task e2e`.
   id — `test("AC2: ...", ...)`; one per reachable state of each screen (success
   and empty always); and one journey per resource covering create, read, update
   and delete, with a `test.step` per user action.
+- **End on the state the test is about.** A picture of the last screen of each
+  passing test goes to `test-results/screens/`, where a reviewer looks at it. Delete
+  the test's rows at the end only when another test needs them gone.
 - **Locators**: user-facing only — `getByRole`, `getByLabel`, `getByText`. Never
   a CSS class or XPath: the DOM changes and the test breaks for no reason.
   Scope `getByRole("alert")` to `getByRole("main")`: Next.js adds its own
