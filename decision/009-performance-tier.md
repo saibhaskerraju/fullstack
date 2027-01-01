@@ -81,10 +81,10 @@ arrives quickly with the wrong body is reported as fast and the run passes.
 - **Scenario shape and thresholds come from `perf/lib/config.js`**, so the house
   style is a function call rather than a convention each new script must
   remember.
-- **A scenario is written for an acceptance criterion that states a performance
-  requirement**, not for every endpoint. There is deliberately no coverage gate
-  here: a gate that demands a scenario per operation produces scenarios written
-  to satisfy the gate.
+- **A person decides when to add a scenario**, not a spec. No gate runs one, so
+  it never counts as the test of an acceptance criterion. There is deliberately
+  no coverage gate here: a gate that demands a scenario per operation produces
+  scenarios written to satisfy the gate.
 
 ### Percentiles
 
