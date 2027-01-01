@@ -149,12 +149,13 @@ tasks:
   # Quality gates. `task verify` is the definition of done.
   # ---------------------------------------------------------------------------
   verify:
-    desc: Every gate - checks, tests, API contract and end-to-end tests
+    desc: Every gate - checks, unit tests, API contract, integration and end-to-end tests
     cmds:
       - task: check
       - task: test
       # >>> layer:api
       - task: contract
+      - task: bruno
       # <<< layer:api
       # >>> layer:web
       - task: e2e
@@ -193,7 +194,7 @@ tasks:
       - task: build-dev
       - "{{.TEST}} run --rm --no-deps api-test python scripts/export_openapi.py"
       # >>> layer:web
-      - "{{.TEST}} run --rm web-test sh -c '/app/node_modules/.bin/openapi-typescript ../contract/openapi.json -o lib/api/schema.d.ts && /app/node_modules/.bin/prettier --write lib/api/schema.d.ts'"
+      - "{{.TEST}} run --rm web-test sh -c '/app/node_modules/.bin/openapi-typescript ../contract/openapi.json --default-non-nullable=false -o lib/api/schema.d.ts && /app/node_modules/.bin/prettier --write lib/api/schema.d.ts'"
       # <<< layer:web
 
   contract:
@@ -201,6 +202,56 @@ tasks:
     cmds:
       - task: contract:update
       - git diff --exit-code -- contract/ frontend/lib/api/schema.d.ts
+
+  bruno:
+    desc: Run the Bruno collection against the API as it ships, on a throwaway stack
+    deps: [_docker]
+    cmds:
+      # The test stack, not the app stack: its Postgres is a tmpfs with no
+      # published port, so tearing it down destroys no developer's data.
+      - defer: "{{.TEST}} --profile bruno down --volumes --remove-orphans"
+      # >>> layer:db
+      - "{{.TEST}} run --rm --build flyway-test"
+      # <<< layer:db
+      - "{{.TEST}} --profile bruno up --build --detach --wait api-served"
+      - "{{.TEST}} --profile bruno run --rm bruno"
+
+  perf:
+    desc: Load the API with k6 and report latency percentiles (not part of verify)
+    deps: [_docker]
+    vars:
+      # Every script at the root of perf/, lib/ excluded. A new script is picked
+      # up with no change here; a fresh app has only smoke.js until it adds one.
+      ALL:
+        # Pure shell, and `?` for the separator: Task globs with the host's
+        # path separator, so `perf/` matches on Linux and `perf\` on Windows.
+        sh: for f in perf/*.js; do printf '%s ' "${f#perf?}"; done
+      SCRIPTS: '{{.SCRIPTS | default .ALL}}'
+    env:
+      # compose.test.yml reads these, so they must be in the environment, not
+      # only in Task's variables. Wide by default: a collapse detector, not a
+      # latency target (ADR-009).
+      PERF_DURATION: '{{.PERF_DURATION | default "20s"}}'
+      PERF_RATE: '{{.PERF_RATE | default "20"}}'
+      PERF_P95_MS: '{{.PERF_P95_MS | default "5000"}}'
+      PERF_MAX_ERROR_RATE: '{{.PERF_MAX_ERROR_RATE | default "0.01"}}'
+    cmds:
+      # The test stack, not the app stack. Tearing it down with its volumes is
+      # not optional here: a load run leaves rows behind that would break a
+      # later tier's empty-state assertions.
+      - defer: "{{.TEST}} --profile perf down --volumes --remove-orphans"
+      # >>> layer:db
+      - "{{.TEST}} run --rm --build flyway-test"
+      # <<< layer:db
+      - "{{.TEST}} --profile perf up --build --detach --wait api-served"
+      - for: { var: SCRIPTS }
+        cmd: '{{.TEST}} --profile perf run --rm k6 run {{.ITEM}}'
+
+  perf:smoke:
+    desc: Ten seconds of load on the health endpoints, to prove the rig runs
+    cmds:
+      - task: perf
+        vars: { SCRIPTS: smoke.js, PERF_DURATION: 10s }
   # <<< layer:api
 
   # >>> layer:web

@@ -39,11 +39,18 @@ approved spec asks for it.
   at least 80% of backend and frontend code covered
 <!-- >>> layer:api -->
 - `task contract`: `contract/openapi.json` and the generated frontend types are current
+- `task bruno`: the Bruno collection against the API as it ships, on its own stack
 <!-- <<< layer:api -->
 <!-- >>> layer:web -->
 - `task e2e`: Playwright against the running stack
 <!-- <<< layer:web -->
 
+<!-- >>> layer:api -->
+`task perf` is **not** part of it. k6 measures latency percentiles, which depend
+on the machine, so it runs on demand and on a schedule instead
+(`decision/009-performance-tier.md`). Never add it to `task verify`.
+
+<!-- <<< layer:api -->
 <!-- >>> layer:code -->
 CodeQL scans the code too (`task codeql`, public repos only). The factory's gate
 runs it, so an agent does not. Its rules are in `codeql/README.md`: read them before
@@ -75,6 +82,24 @@ Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,
 ## Commands
 Run `task --list`. All commands run in Docker; the host needs Docker, Task and
 pre-commit only.
+
+`/verify` runs every gate in order and reports what each one printed.
+
+## Claude Code configuration
+`.claude/settings.json` is committed and holds what the harness enforces rather
+than what an agent is asked to remember: the commit and PR attribution, an
+allowlist for this repo's own commands, a refusal to read or edit any
+`.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
+each file written. That hook formats those files with the same tools pre-commit
+uses, so `task check` does not fail on formatting. Its image versions are pinned
+in both places; bump them together.
+
+The hook matches `Bash` as well as `Write|Edit`, because a heredoc that rewrites
+a file is as common here as an edit. That needs `bashEditDiffEnabled`, which is
+set here but which a project file can only turn on in auto and bypassPermissions
+modes; in default mode put it in `~/.claude/settings.json` too, or Bash-made
+edits go unformatted until pre-commit catches them. Personal overrides go in
+`.claude/settings.local.json`, which is gitignored.
 
 ## Commits
 Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.

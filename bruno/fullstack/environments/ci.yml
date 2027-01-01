@@ -1,0 +1,11 @@
+name: ci
+variables:
+  - name: backend_baseurl
+    value: http://api-served:8000
+    description: The API's name on the test stack's network, used by `task bruno`.
+  - name: max_response_ms
+    value: "2000"
+    description: >-
+      A tripwire, not a target. Loose on purpose: a cold container's first
+      request is always slow, so a tight ceiling here would fail for reasons
+      that have nothing to do with the endpoint.

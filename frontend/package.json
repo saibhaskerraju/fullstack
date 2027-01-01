@@ -13,7 +13,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "api:types": "openapi-typescript ../contract/openapi.json -o lib/api/schema.d.ts && prettier --write lib/api/schema.d.ts"
+    "api:types": "openapi-typescript ../contract/openapi.json --default-non-nullable=false -o lib/api/schema.d.ts && prettier --write lib/api/schema.d.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",

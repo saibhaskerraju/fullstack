@@ -44,6 +44,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/todos": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Todos
+     * @description One page of todos, newest first.
+     */
+    get: operations["list_todos"];
+    put?: never;
+    /**
+     * Create Todo
+     * @description Create a todo and point at it with ``Location``.
+     */
+    post: operations["create_todo"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/todos/{todo_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Todo
+     * @description One todo by id.
+     */
+    get: operations["get_todo"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Todo
+     * @description Remove a todo. No body, by RFC 9110.
+     */
+    delete: operations["delete_todo"];
+    options?: never;
+    head?: never;
+    /**
+     * Update Todo
+     * @description Change only the fields the body names.
+     */
+    patch: operations["update_todo"];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -56,6 +108,11 @@ export interface components {
       /** Database */
       database: string;
     };
+    /** HTTPValidationError */
+    HTTPValidationError: {
+      /** Detail */
+      detail?: components["schemas"]["ValidationError"][];
+    };
     /**
      * HealthResponse
      * @description Liveness probe body.
@@ -63,6 +120,101 @@ export interface components {
     HealthResponse: {
       /** Message */
       message: string;
+    };
+    /** Page[TodoRead] */
+    Page_TodoRead_: {
+      /** Items */
+      items: components["schemas"]["TodoRead"][];
+      /** Limit */
+      limit: number;
+      /** Offset */
+      offset: number;
+      /** Total */
+      total: number;
+    };
+    /**
+     * Problem
+     * @description RFC 9457 problem details, returned as application/problem+json.
+     */
+    Problem: {
+      /** Detail */
+      detail?: string | null;
+      /** Errors */
+      errors?:
+        | {
+            [key: string]: unknown;
+          }[]
+        | null;
+      /** Status */
+      status: number;
+      /** Title */
+      title: string;
+      /**
+       * Type
+       * @default about:blank
+       */
+      type?: string;
+    };
+    /**
+     * TodoCreate
+     * @description Body of ``POST /api/v1/todos``.
+     */
+    TodoCreate: {
+      /**
+       * Done
+       * @default false
+       */
+      done?: boolean;
+      /** Title */
+      title: string;
+    };
+    /**
+     * TodoRead
+     * @description One todo as the API returns it.
+     */
+    TodoRead: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Done */
+      done: boolean;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /**
+     * TodoUpdate
+     * @description Body of ``PATCH /api/v1/todos/{todo_id}``; every field is optional.
+     */
+    TodoUpdate: {
+      /** Done */
+      done?: boolean | null;
+      /** Title */
+      title?: string | null;
+    };
+    /** ValidationError */
+    ValidationError: {
+      /** Context */
+      ctx?: Record<string, never>;
+      /** Input */
+      input?: unknown;
+      /** Location */
+      loc: (string | number)[];
+      /** Message */
+      msg: string;
+      /** Error Type */
+      type: string;
     };
   };
   responses: never;
@@ -109,6 +261,211 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DatabaseHealthResponse"];
+        };
+      };
+    };
+  };
+  list_todos: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_TodoRead_"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_todo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TodoCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TodoRead"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_todo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        todo_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TodoRead"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  delete_todo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        todo_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  update_todo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        todo_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TodoUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TodoRead"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
         };
       };
     };

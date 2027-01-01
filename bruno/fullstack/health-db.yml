@@ -1,0 +1,31 @@
+info:
+  name: health-db
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{backend_baseurl}}/api/health/db"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.database
+      operator: eq
+      value: ok
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

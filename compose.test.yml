@@ -50,6 +50,72 @@ services:
       flyway-test:
         condition: service_completed_successfully
     # <<< layer:db
+
+  # The API as it ships, for `task bruno`: the production image on a real socket,
+  # not the in-process ASGI client pytest uses. No published port, so it never
+  # clashes with a running stack.
+  api-served:
+    # Both runners load the API as it ships; neither needs a frontend.
+    profiles: ["bruno", "perf"]
+    image: fullstack-backend
+    build:
+      context: backend/.
+      dockerfile: Dockerfile
+    environment:
+      ENV_MODE: local
+      LOG_LEVEL: INFO
+      PORT: "8000"
+      HOST: 0.0.0.0
+      OTEL_SERVICE_NAMESPACE: fullstack
+      OTEL_SERVICE_NAME: backend
+      # >>> layer:db
+      DATABASE_URL: postgresql+psycopg://app:test-only@postgres-test:5432/app_test
+      # <<< layer:db
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 3 http://127.0.0.1:8000/api/health || exit 1"]
+      interval: 2s
+      timeout: 5s
+      start_period: 15s
+      retries: 30
+    # >>> layer:db
+    depends_on:
+      flyway-test:
+        condition: service_completed_successfully
+    # <<< layer:db
+
+  # k6 runner, outside `task verify` (ADR-009). Percentiles, not pass or fail.
+  k6:
+    profiles: ["perf"]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ./perf:/perf
+    working_dir: /perf
+    environment:
+      BASE_URL: http://api-served:8000
+      # Overridable: the same script is a ten-second smoke here and a long run
+      # on a schedule. Defaults catch a collapse, not a latency target (ADR-009).
+      PERF_RATE: "${PERF_RATE:-20}"
+      PERF_DURATION: "${PERF_DURATION:-20s}"
+      PERF_P95_MS: "${PERF_P95_MS:-5000}"
+      PERF_MAX_ERROR_RATE: "${PERF_MAX_ERROR_RATE:-0.01}"
+    # The image's entrypoint is already `k6`, so there is no Dockerfile, no
+    # package.json and no lockfile to keep.
+    command: ["run", "smoke.js"]
+    depends_on:
+      api-served:
+        condition: service_healthy
+
+  # Bruno runner. The official image's entrypoint is already `bru` and it expects
+  # the collection at /bruno, so there is no image of ours to build.
+  bruno:
+    profiles: ["bruno"]
+    image: usebruno/cli:4.1
+    volumes:
+      - ./bruno/fullstack:/bruno
+    command: ["run", "-r", "--env", "ci", "--bail"]
+    depends_on:
+      api-served:
+        condition: service_healthy
   # <<< layer:api
 
   # >>> layer:web
@@ -58,6 +124,11 @@ services:
     working_dir: /src/frontend
     volumes:
       - .:/src
+      # Hide any node_modules a developer installed on the host: the image bakes
+      # its own at /app/node_modules, reachable from any cwd through the
+      # /node_modules symlink. Without this, Node resolves some packages from the
+      # host tree and some from the image and React sees two copies of itself.
+      - /src/frontend/node_modules
     command:
       - /app/node_modules/.bin/vitest
       - run

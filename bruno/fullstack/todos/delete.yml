@@ -1,0 +1,34 @@
+info:
+  name: "AC5: delete returns 204 with no body"
+  type: http
+  seq: 7
+
+http:
+  method: DELETE
+  url: "{{backend_baseurl}}/api/v1/todos/{{todo_id}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
+  scripts:
+    - type: tests
+      code: |-
+        test("204 carries no body", function () {
+          expect(res.getSize().body).to.equal(0);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

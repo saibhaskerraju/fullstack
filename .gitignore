@@ -205,3 +205,12 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Claude Code: the project settings and hooks are committed; a developer's own
+# overrides are not.
+.claude/settings.local.json
+
+# k6 writes a summary per script. The numbers describe one machine on one run;
+# a trend lives wherever the scheduled run reports, not in the repo.
+perf/results/*
+!perf/results/.gitkeep

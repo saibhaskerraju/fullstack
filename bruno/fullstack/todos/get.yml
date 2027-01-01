@@ -1,0 +1,40 @@
+info:
+  name: "AC1: the Location header points at the new todo"
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{backend_baseurl}}/api/v1/todos/{{todo_id}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.id
+      operator: eq
+      value: "{{todo_id}}"
+    - expression: res.body.title
+      operator: eq
+      value: bruno chain
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
+  scripts:
+    - type: tests
+      code: |-
+        test("Location names this resource", function () {
+          expect(bru.getVar("todo_location")).to.equal("/api/v1/todos/" + bru.getVar("todo_id"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

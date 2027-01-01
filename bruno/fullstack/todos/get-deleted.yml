@@ -1,0 +1,37 @@
+info:
+  name: "AC3: a deleted todo is not found"
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{backend_baseurl}}/api/v1/todos/{{todo_id}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/problem+json
+    - expression: res.body.title
+      operator: eq
+      value: Not Found
+    - expression: res.body.detail
+      operator: contains
+      value: No todo with id
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

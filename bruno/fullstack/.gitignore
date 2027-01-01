@@ -4,6 +4,11 @@
 # Dependencies
 node_modules
 
+# Reporter output (task bruno writes none; a local `bru run --reporter-*` does)
+results.html
+results.json
+results.xml
+
 # OS files
 .DS_Store
 Thumbs.db

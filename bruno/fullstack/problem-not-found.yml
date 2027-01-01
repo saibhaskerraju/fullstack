@@ -1,0 +1,42 @@
+info:
+  name: problem-not-found
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{backend_baseurl}}/api/v1/nothing-is-here"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    # RFC 9457 through uvicorn and a real socket: pytest's in-process client
+    # cannot show that the media type survives the server.
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/problem+json
+    - expression: res.body.type
+      operator: eq
+      value: about:blank
+    - expression: res.body.title
+      operator: eq
+      value: Not Found
+    - expression: res.body.status
+      operator: eq
+      value: "404"
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

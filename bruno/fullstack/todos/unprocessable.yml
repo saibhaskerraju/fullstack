@@ -1,0 +1,43 @@
+info:
+  name: "AC7: an unknown field is refused, not dropped"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{backend_baseurl}}/api/v1/todos"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "has a typo in it",
+        "titel": "typo"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "422"
+    - expression: res.headers['content-type']
+      operator: contains
+      value: application/problem+json
+    - expression: res.body.detail
+      operator: eq
+      value: Invalid request
+    - expression: res.body.errors
+      operator: isArray
+    # A tripwire, not a measurement: Bruno can assert per request but never
+    # across a run, so percentiles are the performance tier's job
+    # (`decision/009-performance-tier.md`).
+    - expression: res.responseTime
+      operator: lt
+      value: "{{max_response_ms}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

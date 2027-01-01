@@ -32,12 +32,14 @@ LAYER_PATHS = {
         "backend/app/query_tracing.py",
         "backend/app/routers/database_health.py",
         "backend/tests/db",
+        "bruno/fullstack/health-db.yml",
         "decision/002-database-postgres-flyway-sqlalchemy.md",
     ],
     "api": [
         "backend",
         "contract",
         "bruno",
+        "perf",
         ".devcontainer/backend",
         "codeql/python-policy",
         "codeql/python-tests",
@@ -46,6 +48,7 @@ LAYER_PATHS = {
         "frontend/components/health-status.tsx",
         "frontend/components/health-status.test.tsx",
         "decision/005-api-conventions.md",
+        "decision/009-performance-tier.md",
     ],
     "web": [
         "frontend",
@@ -61,8 +64,32 @@ LAYER_PATHS = {
         "codeql",
         "compose.codeql.yml",
         "decision/007-codeql.md",
+        "decision/008-test-tiers.md",
     ],
-    "template": ["scripts/init.py", "scripts/test_init.py", "scripts/__pycache__"],
+    # Always removed: the template's own tooling, and the worked example every
+    # layer's CLAUDE.md documents. An app starts with no resource of its own.
+    "template": [
+        "scripts/init.py",
+        "scripts/test_init.py",
+        "scripts/__pycache__",
+        "docs/plans/test-tiers.md",
+        "db/migrations/V002__create_todos.sql",
+        "backend/app/models/todos.py",
+        "backend/app/schemas/todos.py",
+        "backend/app/repositories/todos.py",
+        "backend/app/services/todos.py",
+        "backend/app/routers/todos.py",
+        "backend/tests/db/test_todos.py",
+        "bruno/fullstack/todos",
+        "perf/todos.js",
+        "frontend/lib/api/todos.ts",
+        "frontend/lib/api/todos.test.ts",
+        "frontend/app/todos",
+        "frontend/components/todo-form.tsx",
+        "frontend/components/todo-list.tsx",
+        "frontend/components/todo-list.test.tsx",
+        "frontend/e2e/todos.spec.ts",
+    ],
 }
 
 
