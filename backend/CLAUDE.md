@@ -120,9 +120,9 @@ Read `decision/009-performance-tier.md`. One script per resource at the root of
   but a scenario that only grows the table ends up measuring the table.
 - **Never fake a response.** k6 hits the API in its production image, as every
   tier above the unit tier does.
-- **A scenario is written for an acceptance criterion that states a performance
-  requirement**, not for every endpoint. There is no coverage gate here on
-  purpose.
+- **A person decides when to add a scenario.** Do not add one because a spec or
+  an acceptance criterion names a speed target, and do not count one as that
+  criterion's test: no gate runs it. There is no coverage gate here on purpose.
 - Thresholds are wide by default and catch only a collapse. A real target is
   written from an observed baseline; once written, it is met by making the
   system faster, never by moving the number.
