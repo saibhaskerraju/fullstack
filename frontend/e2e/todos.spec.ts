@@ -70,8 +70,6 @@ test("AC2: a duplicate title is refused with the backend's message", async ({
 
   // The 409 the database's unique constraint produces, shown by describeError.
   await expect(alert(page)).toContainText("already exists");
-
-  await page.getByRole("button", { name: `Delete: ${title}` }).click();
 });
 
 test("AC7: a blank title is refused in the browser", async ({ page }) => {

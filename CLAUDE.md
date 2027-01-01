@@ -101,5 +101,10 @@ modes; in default mode put it in `~/.claude/settings.json` too, or Bash-made
 edits go unformatted until pre-commit catches them. Personal overrides go in
 `.claude/settings.local.json`, which is gitignored.
 
+## Pull requests
+Follow `.github/pull_request_template.md`. Then add a `## Tests` section: each part of
+`task verify` you ran and its real result, and "not run" for the rest. Never ask the
+user to fill it in. The factory writes its own pull requests this way.
+
 ## Commits
 Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
