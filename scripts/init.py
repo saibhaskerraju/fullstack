@@ -28,6 +28,8 @@ SKIPPED_DIRS = {".git", "node_modules", ".venv", ".next", "__pycache__"}
 LAYER_PATHS = {
     "db": [
         "db",
+        "infra/modules/postgres.bicep",
+        "infra/modules/migrate-job.bicep",
         "backend/app/db.py",
         "backend/app/query_tracing.py",
         "backend/app/routers/database_health.py",
@@ -63,6 +65,8 @@ LAYER_PATHS = {
         ".devcontainer",
         "codeql",
         "compose.codeql.yml",
+        "infra/apps.bicep",
+        "infra/apps.bicepparam",
         "decision/007-codeql.md",
         "decision/008-test-tiers.md",
     ],

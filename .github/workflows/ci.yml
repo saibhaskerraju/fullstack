@@ -15,6 +15,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install Task
+        run: uv tool install go-task-bin
+
+      - name: Check the Bicep files
+        run: task infra:lint
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 45

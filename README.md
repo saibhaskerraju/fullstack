@@ -165,6 +165,7 @@ Stop with `task down`.
 ├── frontend/                Next.js 16 app (Node 22): app/, components/, lib/, e2e/
 <!-- <<< layer:web -->
 ├── azure-mcp/               Azure MCP server docs, env template, smoke-test script
+├── infra/                   Bicep for Azure Container Apps, setup guide
 ├── decision/                architecture decision records
 ├── compose.yml              the stack (project fullstack-app)
 ├── compose.test.yml         test database and test runners (project fullstack-test)
@@ -198,6 +199,7 @@ Run `task --list`. Every command runs in Docker.
 | `task build-dev` | Rebuild the dev-container, hook and test images (after dependency changes) |
 | `task precommit:install` / `task precommit:run` | Enable / run the git hook |
 | `task mcp:up` / `task mcp:down` / `task mcp:logs` | Azure MCP server |
+| `task infra:lint` | Compile and lint the Bicep files ([infra/README.md](infra/README.md)) |
 | `task doctor` | Verify host prerequisites |
 
 Running several stacks at once (for example one per factory job): set
@@ -257,6 +259,12 @@ semantics are in
 Browser privacy extensions commonly block the ingestion endpoint; test from a
 clean profile if frontend rows are missing.
 
+## Deployment
+
+When `ci` passes on `master`, `.github/workflows/cd.yml` pushes the images to
+GHCR, keeps the newest two of each, and deploys them to Azure Container Apps. The
+deployment is skipped until Azure is set up: [`infra/README.md`](infra/README.md).
+
 ## Azure MCP server
 
 `compose.azure-mcp.yml` runs Microsoft's Azure MCP Server as a long-lived HTTP
@@ -269,7 +277,7 @@ service principal. Setup, required RBAC roles and a smoke test are in
 
 - Authentication, authorisation and rate limiting. Do not expose an app built
   from this template publicly until an auth decision is recorded.
-- Deployment.
+- A production environment. `infra/` deploys a development one.
 
 ## Decision records
 
@@ -288,6 +296,7 @@ service principal. Setup, required RBAC roles and a smoke test are in
 <!-- >>> layer:code -->
 - [007: CodeQL for rules that need to understand the code](decision/007-codeql.md)
 <!-- <<< layer:code -->
+- [010: Deployment to Azure Container Apps](decision/010-azure-container-apps.md)
 
 ## Contributing and security
 

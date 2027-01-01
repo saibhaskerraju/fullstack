@@ -77,6 +77,8 @@ def test_strip_layers_rejects_unclosed_block() -> None:
         ("api", ["codeql/typescript-policy"], ["codeql/python-policy"]),
         ("db", ["backend", "frontend", "compose-container.yml"], ["db"]),
         ("db", ["codeql", "compose.codeql.yml"], ["db"]),
+        ("db", ["infra/apps.bicep"], ["infra/modules/postgres.bicep"]),
+        ("api,web", ["infra/modules/postgres.bicep"], ["infra/apps.bicep"]),
     ],
 )
 def test_init_keeps_only_the_requested_layers(

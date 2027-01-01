@@ -75,6 +75,12 @@ Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,
   and commit the lockfile. Prefer versions published at least a week ago.
 - Prefer what the template already ships before adding a library.
 
+## Deployment
+`infra/` (Bicep) and `.github/workflows/cd.yml` deploy a development environment to
+Azure Container Apps (`decision/010-azure-container-apps.md`). Run `task infra:lint`
+after changing a Bicep file. A new required setting goes into `infra/` too, or the
+deployed app fails at startup.
+
 ## Not in scope (yet)
 - Authentication and authorisation: none in the template. Do not add any
   unless the spec requires it and a decision record describes it.
