@@ -53,8 +53,16 @@ def test_every_error_is_documented_as_problem_details() -> None:
 
 
 def test_a_route_with_a_body_documents_its_validation_error() -> None:
-    """FastAPI's own 422 shape is replaced, not left alongside ours."""
-    statuses = {status for _, status, _ in _error_responses()}
+    """FastAPI's own 422 shape is replaced, not left alongside ours.
 
-    assert str(int(HTTPStatus.UNPROCESSABLE_ENTITY)) in statuses
+    Names every route that misses it. A new app has no route with a body yet.
+    """
+    invalid = str(int(HTTPStatus.UNPROCESSABLE_ENTITY))
+    undocumented = [
+        operation["operationId"]
+        for _, operation in _operations()
+        if "requestBody" in operation and invalid not in operation["responses"]
+    ]
+
+    assert undocumented == []
     assert "HTTPValidationError" not in str(app.openapi()["paths"])

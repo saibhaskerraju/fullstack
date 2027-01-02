@@ -80,4 +80,34 @@ jobs:
       # >>> layer:template
       - name: Template init script
         run: uvx pytest -q scripts/test_init.py
+
+  # An app as `task init` leaves it, without the worked example, has to pass its own
+  # definition of done: nothing it ships may rely on what init removes.
+  new-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install Task and pre-commit
+        run: uv tool install go-task-bin && uv tool install pre-commit
+
+      - name: Free disk space for the images
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Create the app
+        run: |
+          task init NAME=new-app ABBR=newapp "LAYERS=db,api,web"
+          task contract:update
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "chore: initialise the app"
+          task env:local
+
+      - name: The new app's definition of done
+        run: task verify
       # <<< layer:template
