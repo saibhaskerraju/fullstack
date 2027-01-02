@@ -27,6 +27,9 @@ runs the same images as `compose.yml`, with no second way to configure them.
 - Migrations run as a Container Apps job between the platform and the apps, so a
   failed migration leaves the running apps alone.
 <!-- <<< layer:db -->
+- Azure names start with the project's **abbreviation**, 4 to 6 letters chosen at
+  `task init`: a Key Vault name has 24 characters at most, too few for a full project
+  name. It is the `OTEL_SERVICE_NAMESPACE` too. A `project` tag has the full name.
 - **GHCR** holds the images, and only the newest two of each. They are tagged
   with the commit, never `latest`.
 - **Two parts, two identities.** A person runs `task azure:setup`, which creates what

@@ -1,9 +1,12 @@
 // The apps, deployed by the pipeline after the migrations.
 
 @description('The value main.bicep was deployed with.')
-@minLength(3)
-@maxLength(40)
-param prefix string = 'fullstack'
+@minLength(4)
+@maxLength(6)
+param prefix string = 'flst'
+
+@description('The full project name, for the tags.')
+param project string = 'fullstack'
 
 param location string = resourceGroup().location
 
@@ -33,7 +36,7 @@ var commonEnv = [
   { name: 'ENV_MODE', value: envMode }
   { name: 'LOG_LEVEL', value: 'INFO' }
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
-  { name: 'OTEL_SERVICE_NAMESPACE', value: 'fullstack' }
+  { name: 'OTEL_SERVICE_NAMESPACE', value: prefix }
 ]
 
 // >>> layer:api
@@ -42,12 +45,13 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' 
   name: '${prefix}-apps'
 }
 
-var vaultUrl = 'https://kv-${uniqueString(resourceGroup().id)}${az.environment().suffixes.keyvaultDns}'
+var vaultUrl = 'https://${prefix}-kv-${uniqueString(resourceGroup().id)}${az.environment().suffixes.keyvaultDns}'
 // <<< layer:db
 
 resource backend 'Microsoft.App/containerApps@2025-07-01' = {
-  name: 'backend'
+  name: '${prefix}-backend'
   location: location
+  tags: { project: project }
   // >>> layer:db
   identity: {
     type: 'UserAssigned'
@@ -120,8 +124,9 @@ var allowedIpRanges = filter(
 )
 
 resource frontend 'Microsoft.App/containerApps@2025-07-01' = {
-  name: 'frontend'
+  name: '${prefix}-frontend'
   location: location
+  tags: { project: project }
   properties: {
     environmentId: environment.id
     workloadProfileName: 'Consumption'

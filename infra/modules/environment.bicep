@@ -4,7 +4,7 @@ param location string
 param prefix string
 param subnetId string
 param logsName string
-param tags object = {}
+param tags object
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
   name: logsName

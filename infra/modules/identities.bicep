@@ -2,6 +2,7 @@
 
 param location string
 param prefix string
+param tags object
 param githubSubject string
 
 // GitHub's pipeline. It deploys container apps and jobs, and reads the rest of
@@ -9,6 +10,7 @@ param githubSubject string
 resource github 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
   name: '${prefix}-github'
   location: location
+  tags: tags
 
   resource trust 'federatedIdentityCredentials' = {
     name: 'github-dev'
@@ -42,6 +44,7 @@ resource githubAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' 
 resource apps 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
   name: '${prefix}-apps'
   location: location
+  tags: tags
 }
 
 // Managed Identity Operator: lets the pipeline attach `apps` to a container.

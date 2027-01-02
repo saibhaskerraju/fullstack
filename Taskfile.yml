@@ -383,10 +383,10 @@ tasks:
   # Template setup (removed from the app by init itself)
   # ---------------------------------------------------------------------------
   init:
-    desc: "Turn the template into an app: task init NAME=<name> LAYERS=db,api,web"
+    desc: "Turn the template into an app: task init NAME=<name> ABBR=<4-6 letters> LAYERS=db,api,web"
     deps: [_docker]
     requires:
-      vars: [NAME, LAYERS]
+      vars: [NAME, ABBR, LAYERS]
     vars:
       # Linux and macOS: write files as the current user. Docker Desktop on
       # Windows maps ownership itself and has no `id` command.
@@ -395,6 +395,6 @@ tasks:
       - >-
         docker run --rm {{.USER_FLAG}}
         --mount "type=bind,source={{toSlash .ROOT_DIR}},target=/w" -w /w python:3.12-slim
-        python scripts/init.py "{{.NAME}}" --layers "{{.LAYERS}}"
+        python scripts/init.py "{{.NAME}}" --abbr "{{.ABBR}}" --layers "{{.LAYERS}}"
         --template-commit "$(git rev-parse HEAD)"
   # <<< layer:template

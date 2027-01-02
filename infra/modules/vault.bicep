@@ -1,14 +1,17 @@
 // The vault for the database password and the connection string made from it.
 
 param location string
+param prefix string
+param tags object
 param readerPrincipalId string
 @secure()
 param newPostgresPassword string
 
 resource vault 'Microsoft.KeyVault/vaults@2024-11-01' = {
   // Vault names are unique across Azure. The other files build the same name.
-  name: 'kv-${uniqueString(resourceGroup().id)}'
+  name: '${prefix}-kv-${uniqueString(resourceGroup().id)}'
   location: location
+  tags: tags
   properties: {
     tenantId: subscription().tenantId
     sku: {

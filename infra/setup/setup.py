@@ -23,7 +23,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-PREFIX = "fullstack"
+PROJECT = "fullstack"
+# The project's abbreviation, which starts every name in Azure.
+PREFIX = "flst"
 RESOURCE_GROUP = f"{PREFIX}-dev"
 MCP_APP = f"{PREFIX}-dev-mcp"
 GITHUB_ENVIRONMENT = "dev"
@@ -149,9 +151,9 @@ def new_password() -> str:
             return password
 
 
-def password_to_write(subscription: str) -> str:
+def password_to_write(subscription: str, group: dict | None) -> str:
     """A new password when the vault has none yet, else an empty string."""
-    if not az("group", "exists", "--name", RESOURCE_GROUP):
+    if not group:
         return new_password()
     vaults = az("keyvault", "list", "--resource-group", RESOURCE_GROUP)
     if not vaults:
@@ -187,11 +189,26 @@ def subject(repo: str) -> str:
     return f"{prefix}:environment:{GITHUB_ENVIRONMENT}"
 
 
+def present_group() -> dict | None:
+    """This project's resource group, if it exists. Another project's is refused."""
+    if not az("group", "exists", "--name", RESOURCE_GROUP):
+        return None
+    group = az("group", "show", "--name", RESOURCE_GROUP)
+    owner = (group.get("tags") or {}).get("project")
+    if owner != PROJECT:
+        raise SetupError(
+            f"{RESOURCE_GROUP} already exists and belongs to {owner or 'something else'}, "
+            f"not to {PROJECT}. Use another subscription, or another abbreviation"
+        )
+    return group
+
+
 def confirm(account: dict, repo: str, location: str) -> None:
     """Show what is about to change, and where, before anything does."""
     print(
         f"\nSubscription:   {account['name']} ({account['id']})"
         f"\nSigned in as:   {account['user']['name']}"
+        f"\nProject:        {PROJECT}, abbreviated {PREFIX}"
         f"\nResource group: {RESOURCE_GROUP} in {location}"
         f"\nGitHub:         {repo}, environment {GITHUB_ENVIRONMENT}"
         "\n\nThis creates or updates Azure resources that cost money."
@@ -349,10 +366,11 @@ def setup() -> None:
     if not gh_api(f"repos/{repo}").get("permissions", {}).get("admin"):
         raise SetupError(f"your GitHub account is not an admin of {repo}")
     github_subject = os.environ.get("GITHUB_SUBJECT") or subject(repo)
-    location = os.environ.get("LOCATION") or "westeurope"
-    if az("group", "exists", "--name", RESOURCE_GROUP):
-        # A resource group cannot move.
-        location = az("group", "show", "--name", RESOURCE_GROUP)["location"]
+    group = present_group()
+    # A resource group cannot move, so a present one decides.
+    location = (
+        group["location"] if group else os.environ.get("LOCATION") or "westeurope"
+    )
     platform_parameters: list[str] = []
     # >>> layer:web
     platform_parameters.append(f"allowedIpRanges={chosen_ip_ranges()}")
@@ -365,7 +383,7 @@ def setup() -> None:
     say("Creating the resource group, identities and roles")
     environment = {"LOCATION": location, "GITHUB_SUBJECT": github_subject}
     # >>> layer:db
-    environment["NEW_POSTGRES_PASSWORD"] = password_to_write(account["id"])
+    environment["NEW_POSTGRES_PASSWORD"] = password_to_write(account["id"], group)
     # <<< layer:db
     foundation = deploy(
         "sub",
@@ -383,10 +401,16 @@ def setup() -> None:
     )
 
     say("Filling in the .env.local files")
-    telemetry = platform["appInsightsConnectionString"]
+    telemetry = {
+        "APPLICATIONINSIGHTS_CONNECTION_STRING": platform[
+            "appInsightsConnectionString"
+        ],
+        # App Insights shows each service as <namespace>.<name>, as it does in Azure.
+        "OTEL_SERVICE_NAMESPACE": PREFIX,
+    }
     for name in ("backend", "frontend"):
         if (path := ENV_FILES / name).exists():
-            write_env(path, {"APPLICATIONINSIGHTS_CONNECTION_STRING": telemetry})
+            write_env(path, telemetry)
 
     say("Connecting GitHub")
     connect_github(repo, account, foundation["githubClientId"])

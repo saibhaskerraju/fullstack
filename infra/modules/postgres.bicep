@@ -2,6 +2,7 @@
 // availability, a week of local backups, reachable only from the virtual network.
 
 param location string
+param tags object
 param serverName string
 param databaseName string
 param administratorLogin string
@@ -14,6 +15,7 @@ param privateDnsZoneId string
 resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
   name: serverName
   location: location
+  tags: tags
   sku: {
     name: 'Standard_B1ms'
     tier: 'Burstable'

@@ -68,11 +68,11 @@ A full browser-originated trace (extension-free browser) looks like this for
 one `GET /api/health` call from the page:
 
 ```
-18:15:12  pageView    fullstack.frontend  "Fullstack"                              146 ms
-18:15:12  trace       fullstack.frontend  [Frontend] App Insights initialized
-18:15:28  trace       fullstack.frontend  [Frontend] sending GET /api/health
-18:15:28  dependency  fullstack.frontend  GET /api/health                           30 ms
-18:15:28  trace       fullstack.frontend  [Frontend] GET /api/health response received in 35 ms
+18:15:12  pageView    flst.frontend  "Fullstack"                              146 ms
+18:15:12  trace       flst.frontend  [Frontend] App Insights initialized
+18:15:28  trace       flst.frontend  [Frontend] sending GET /api/health
+18:15:28  dependency  flst.frontend  GET /api/health                           30 ms
+18:15:28  trace       flst.frontend  [Frontend] GET /api/health response received in 35 ms
 ```
 
 All rows share one `operation_Id`. There is intentionally no backend `request`
@@ -184,7 +184,7 @@ The same key set exists in `backend/.env`, `backend/.env.local`,
 
 | Variable | OTel attribute | App Insights field | Meaning / why it matters |
 |---|---|---|---|
-| `OTEL_SERVICE_NAMESPACE` | `service.namespace` | first half of `cloud_RoleName` | Groups services that belong to one system. Both tiers use `fullstack`, so `cloud_RoleName startswith "fullstack."` selects the whole app in a shared resource. |
+| `OTEL_SERVICE_NAMESPACE` | `service.namespace` | first half of `cloud_RoleName` | Groups services that belong to one system. Both tiers use `flst`, so `cloud_RoleName startswith "flst."` selects the whole app in a shared resource. |
 | `OTEL_SERVICE_NAME` | `service.name` | second half of `cloud_RoleName` (`<namespace>.<name>`; falls back to `<name>` if namespace is unset) | Identifies the logical service. `backend` / `frontend`. This is the node name on the Application Map and the primary "which service" filter. Microsoft requires distinct cloud role names when several services share one resource. |
 | `OTEL_SERVICE_INSTANCE_ID` | `service.instance.id` | `cloud_RoleInstance` | Identifies one running copy of the service. Backend: empty → container hostname, so each replica is distinguishable. Frontend: fixed `local`, because per-user browsers are not meaningful instances. |
 | `ENV_MODE` | `deployment.environment` | `customDimensions["deployment.environment"]` | Separates `prd` from `local` (developer machines) in the same resource. The templates say `local`; set `prd` where the app is deployed. Not a first-class column: App Insights only promotes `service.namespace`, `service.name`, `service.instance.id` and `service.version` to columns, so this is attached per span/log/envelope instead. |
@@ -217,7 +217,7 @@ is visible in the `traces` table too; uvicorn's access formatter ignores
 ```kusto
 // Everything from this app in production
 union requests, dependencies, traces, exceptions, pageViews
-| where cloud_RoleName startswith "fullstack."
+| where cloud_RoleName startswith "flst."
 | where customDimensions["deployment.environment"] == "prd"
 
 // One page visit end to end (spans + log lines from both tiers)
@@ -235,7 +235,7 @@ union (dependencies | where id == callId),
 
 // Only warnings and errors from either tier
 traces
-| where cloud_RoleName startswith "fullstack." and severityLevel >= 2
+| where cloud_RoleName startswith "flst." and severityLevel >= 2
 ```
 
 Note: the Azure MCP Server's `monitor_resource_log_query` tool currently
@@ -247,7 +247,7 @@ fetch whole rows and select columns client-side.
 Positive:
 
 - One `operation_Id` ties browser → proxy → FastAPI → downstream.
-- Application Map shows named nodes (`fullstack.frontend` → `fullstack.backend`).
+- Application Map shows named nodes (`flst.frontend` → `flst.backend`).
 - Identity and environment are runtime configuration, so one image serves
   every environment, consistent with the no-bake-at-build rule.
 - Local developer traffic can be excluded with one `where` clause.

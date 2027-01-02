@@ -28,7 +28,11 @@ class Cloud:
         self.answers: dict[str, object] = {
             "az account show": ACCOUNT,
             "az group exists": False,
-            "az group show": {"id": "/rg", "location": "northeurope"},
+            "az group show": {
+                "id": "/rg",
+                "location": "northeurope",
+                "tags": {"project": setup.PROJECT},
+            },
             "az keyvault list": [{"name": "kv-1"}],
             "az rest": {"value": []},
             "az resource list": [],
@@ -82,7 +86,8 @@ def cloud(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Cloud:
     monkeypatch.setenv("ALLOWED_IP_RANGES", "203.0.113.4")
     for name in ("backend", "frontend"):
         (tmp_path / name).write_text(
-            '# Telemetry\nAPPLICATIONINSIGHTS_CONNECTION_STRING=""\nPORT="1"\n'
+            '# Telemetry\nAPPLICATIONINSIGHTS_CONNECTION_STRING=""\n'
+            'OTEL_SERVICE_NAMESPACE="old"\nPORT="1"\n'
         )
     (tmp_path / "azure-mcp").write_text('AZURE_CLIENT_ID=""\nAZURE_CLIENT_SECRET=""\n')
     return fake
@@ -177,7 +182,7 @@ def test_setup_connects_everything(cloud: Cloud, tmp_path: Path) -> None:
     for name in ("backend", "frontend"):
         assert (tmp_path / name).read_text() == (
             f'# Telemetry\nAPPLICATIONINSIGHTS_CONNECTION_STRING="{TELEMETRY}"\n'
-            'PORT="1"\n'
+            f'OTEL_SERVICE_NAMESPACE="{setup.PREFIX}"\nPORT="1"\n'
         )
     assert setup.read_env(tmp_path / "azure-mcp") == {
         "AZURE_TENANT_ID": "the-tenant",
@@ -234,6 +239,26 @@ def test_nothing_changes_without_a_yes(
     assert setup.main() == 1
     changing = ("create", "set", "register", "POST", "PUT", "reset")
     assert not [line for line, _, _ in cloud.calls if set(changing) & set(line.split())]
+
+
+def test_a_present_group_decides_the_location(cloud: Cloud) -> None:
+    cloud.answers["az group exists"] = True
+
+    setup.setup()
+
+    assert cloud.find("az deployment sub")[0][2]["LOCATION"] == "northeurope"
+
+
+@pytest.mark.parametrize("tags", [{"project": "other-app"}, {}, None])
+def test_another_projects_resource_group_is_refused(
+    cloud: Cloud, tags: dict[str, str] | None
+) -> None:
+    cloud.answers["az group exists"] = True
+    cloud.answers["az group show"]["tags"] = tags
+
+    with pytest.raises(setup.SetupError, match="another abbreviation"):
+        setup.setup()
+    assert not cloud.find("az deployment")
 
 
 def test_needs_an_admin_of_the_repository(cloud: Cloud) -> None:

@@ -117,7 +117,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      RESOURCE_GROUP: fullstack-dev
+      RESOURCE_GROUP: flst-dev
     steps:
       - uses: actions/checkout@v7
         with:
@@ -157,12 +157,12 @@ jobs:
 
       - name: Migrate the database
         run: |
-          execution=$(az containerapp job start --name db-migrate \
+          execution=$(az containerapp job start --name flst-migrate \
             --resource-group "$RESOURCE_GROUP" --query name --output tsv)
           echo "Started $execution"
           # A little longer than the job's own 15-minute limit.
           for _ in $(seq 100); do
-            status=$(az containerapp job execution show --name db-migrate \
+            status=$(az containerapp job execution show --name flst-migrate \
               --resource-group "$RESOURCE_GROUP" --job-execution-name "$execution" \
               --query properties.status --output tsv)
             case $status in
@@ -195,10 +195,10 @@ jobs:
         run: |
           apps=(
             # >>> layer:api
-            backend
+            flst-backend
             # <<< layer:api
             # >>> layer:web
-            frontend
+            flst-frontend
             # <<< layer:web
           )
           for app in "${apps[@]}"; do
@@ -220,7 +220,7 @@ jobs:
       # >>> layer:web
       - name: Show the address
         run: |
-          fqdn=$(az containerapp show --name frontend --resource-group "$RESOURCE_GROUP" \
+          fqdn=$(az containerapp show --name flst-frontend --resource-group "$RESOURCE_GROUP" \
             --query properties.configuration.ingress.fqdn --output tsv)
           echo "Frontend: https://$fqdn" >> "$GITHUB_STEP_SUMMARY"
       # <<< layer:web

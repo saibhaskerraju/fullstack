@@ -87,7 +87,7 @@ import if a required one is missing or empty.
 | `PORT` | `8000` | Bind port |
 | `DATABASE_URL` | `postgresql+psycopg://app:…@postgres:5432/app` | Async SQLAlchemy URL; must match `db/.env.local` |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | | Optional; empty disables export. Must be the same resource as the frontend for traces to correlate |
-| `OTEL_SERVICE_NAMESPACE` | `fullstack` | With `OTEL_SERVICE_NAME` forms `cloud_RoleName` |
+| `OTEL_SERVICE_NAMESPACE` | `flst` | With `OTEL_SERVICE_NAME` forms `cloud_RoleName` |
 | `OTEL_SERVICE_NAME` | `backend` | |
 | `OTEL_SERVICE_INSTANCE_ID` | | `cloud_RoleInstance`; empty uses the container hostname, so each copy is told apart |
 

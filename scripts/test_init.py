@@ -43,6 +43,23 @@ def test_validate_name_rejects_bad_names(name: str) -> None:
         init.validate_name(name)
 
 
+@pytest.mark.parametrize("abbreviation", ["abc", "toolong", "Myap", "my-ap", "app1"])
+def test_validate_abbreviation_rejects_bad_ones(abbreviation: str) -> None:
+    with pytest.raises(init.InitError):
+        init.validate_abbreviation(abbreviation)
+
+
+def test_init_names_the_services_after_the_abbreviation(repo: Path) -> None:
+    init.main(
+        ["my-app", "--abbr", "myap", "--layers", "db,api,web", "--root", str(repo)]
+    )
+
+    for layer in ("backend", "frontend"):
+        env = (repo / layer / ".env").read_text()
+        assert 'OTEL_SERVICE_NAMESPACE="myap"' in env
+    assert 'PREFIX = "myap"' in (repo / "infra/setup/setup.py").read_text()
+
+
 def test_strip_layers_removes_blocks_of_removed_layers_only() -> None:
     text = "a\n# >>> layer:db\nb\n# <<< layer:db\n# >>> layer:api\nc\n# <<< layer:api\n"
 
@@ -88,7 +105,10 @@ def test_strip_layers_rejects_unclosed_block() -> None:
 def test_init_keeps_only_the_requested_layers(
     repo: Path, layers: str, gone: list[str], present: list[str]
 ) -> None:
-    assert init.main(["my-app", "--layers", layers, "--root", str(repo)]) == 0
+    assert (
+        init.main(["my-app", "--abbr", "myap", "--layers", layers, "--root", str(repo)])
+        == 0
+    )
 
     for relative in gone:
         assert not (repo / relative).exists(), relative
@@ -98,13 +118,14 @@ def test_init_keeps_only_the_requested_layers(
     assert ">>> layer:" not in text
     assert "<<< layer:" not in text
     assert "fullstack" not in text
+    assert "flst" not in text
 
 
 @pytest.mark.parametrize(
     "layers", ["db,api,web", "api,web", "db,api", "api", "web", "db"]
 )
 def test_init_leaves_files_ending_in_one_newline(repo: Path, layers: str) -> None:
-    init.main(["my-app", "--layers", layers, "--root", str(repo)])
+    init.main(["my-app", "--abbr", "myap", "--layers", layers, "--root", str(repo)])
 
     tracked = subprocess.run(
         ["git", "ls-files"], cwd=TEMPLATE, capture_output=True, text=True, check=True
@@ -117,10 +138,11 @@ def test_init_leaves_files_ending_in_one_newline(repo: Path, layers: str) -> Non
 
 
 def test_init_writes_manifest(repo: Path) -> None:
-    init.main(["my-app", "--layers", "web,api", "--root", str(repo)])
+    init.main(["my-app", "--abbr", "myap", "--layers", "web,api", "--root", str(repo)])
 
     manifest = json.loads((repo / "factory.json").read_text())
     assert manifest["name"] == "my-app"
+    assert manifest["abbreviation"] == "myap"
     assert manifest["layers"] == ["api", "web"]
 
 
@@ -132,24 +154,29 @@ def test_init_writes_lf_on_windows(repo: Path, monkeypatch: pytest.MonkeyPatch) 
         return plain(path, text, **{"newline": "\r\n", **options})
 
     monkeypatch.setattr(Path, "write_text", as_on_windows)
-    init.main(["my-app", "--layers", "db,api,web", "--root", str(repo)])
+    init.main(
+        ["my-app", "--abbr", "myap", "--layers", "db,api,web", "--root", str(repo)]
+    )
 
     crlf = [path for path in init.text_files(repo) if b"\r\n" in path.read_bytes()]
     assert crlf == []
 
 
 def test_init_refuses_to_run_twice(repo: Path) -> None:
-    init.main(["my-app", "--layers", "api", "--root", str(repo)])
+    init.main(["my-app", "--abbr", "myap", "--layers", "api", "--root", str(repo)])
     shutil.copy(TEMPLATE / "scripts" / "init.py", repo / "init.py")
 
-    assert init.main(["other", "--layers", "api", "--root", str(repo)]) == 2
+    assert (
+        init.main(["other", "--abbr", "myap", "--layers", "api", "--root", str(repo)])
+        == 2
+    )
 
 
 @pytest.mark.parametrize("layers", ["db,api,web", "api,web", "db,api", "web", "db"])
 def test_init_leaves_valid_compose_files(repo: Path, layers: str) -> None:
     if shutil.which("docker") is None:
         pytest.skip("docker not installed")
-    init.main(["my-app", "--layers", layers, "--root", str(repo)])
+    init.main(["my-app", "--abbr", "myap", "--layers", layers, "--root", str(repo)])
     for template in repo.glob("*/.env"):
         shutil.copy(template, template.with_name(".env.local"))
 
@@ -185,7 +212,7 @@ LONG_NAME = "a-name-of-forty-characters-is-the-limit1"
 @pytest.mark.parametrize("name", ["my-app", LONG_NAME])
 @pytest.mark.parametrize("layers", ["db,api,web", "api,web", "web"])
 def test_init_leaves_a_formatted_frontend(repo: Path, layers: str, name: str) -> None:
-    init.main([name, "--layers", layers, "--root", str(repo)])
+    init.main([name, "--abbr", "myap", "--layers", layers, "--root", str(repo)])
     package = json.loads((repo / "frontend/package.json").read_text())
     prettier = f"prettier@{package['devDependencies']['prettier']}"
 
@@ -197,7 +224,7 @@ def test_init_leaves_a_formatted_frontend(repo: Path, layers: str, name: str) ->
 def test_init_leaves_a_formatted_backend(repo: Path, layers: str, name: str) -> None:
     hooks = (repo / ".pre-commit-config.yaml").read_text()
     version = hooks.partition("astral-sh/ruff:")[2].split()[0]
-    init.main([name, "--layers", layers, "--root", str(repo)])
+    init.main([name, "--abbr", "myap", "--layers", layers, "--root", str(repo)])
 
     ruff = ["uvx", f"ruff@{version}"]
     _run_formatter(repo / "backend", *ruff, "format", "--check", ".")

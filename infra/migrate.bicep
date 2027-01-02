@@ -2,9 +2,12 @@
 // before it deploys the apps, as compose.yml does locally.
 
 @description('The value main.bicep was deployed with.')
-@minLength(3)
-@maxLength(40)
-param prefix string = 'fullstack'
+@minLength(4)
+@maxLength(6)
+param prefix string = 'flst'
+
+@description('The full project name, for the tags.')
+param project string = 'fullstack'
 
 param location string = resourceGroup().location
 
@@ -23,11 +26,12 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' 
   name: '${prefix}-apps'
 }
 
-var vaultUrl = 'https://kv-${uniqueString(resourceGroup().id)}${az.environment().suffixes.keyvaultDns}'
+var vaultUrl = 'https://${prefix}-kv-${uniqueString(resourceGroup().id)}${az.environment().suffixes.keyvaultDns}'
 
 resource job 'Microsoft.App/jobs@2025-07-01' = {
-  name: 'db-migrate'
+  name: '${prefix}-migrate'
   location: location
+  tags: { project: project }
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {

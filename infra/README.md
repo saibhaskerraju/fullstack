@@ -15,7 +15,7 @@ internet ── allowed IP ranges only ──┐
                               backend    inside the environment only
 <!-- <<< layer:api -->
 <!-- >>> layer:db -->
-                              db-migrate Flyway job, run by each deployment
+                              migrate    Flyway job, run by each deployment
    postgres 10.0.0.64/28    Postgres 18, no public endpoint, port 5432 from apps
 <!-- <<< layer:db -->
 ```
@@ -34,6 +34,10 @@ internet ── allowed IP ranges only ──┐
 **The pipeline deploys containers and nothing else.** After changing
 `foundation.bicep`, `main.bicep` or a module, run `task azure:setup` again: merging
 alone does not apply the change.
+
+Every name starts with `flst`, the project's abbreviation, and every resource has a
+`project` tag with its full name. App Insights shows the services as `flst.<name>`,
+both in Azure and from your machine.
 
 Apps have 0.25 CPU and 0.5 GiB each and scale to zero, so the first request after
 a quiet period is slow.
@@ -71,7 +75,7 @@ task azure:setup
 
 It runs `az` and `gh` in a container. Each one shows a code to enter in your browser.
 It then shows the subscription, resource group and repository, and changes nothing
-until you type `yes`. Options go after the task's name, e.g. `LOCATION=northeurope`:
+until you type `yes`. It stops if `flst-dev` belongs to another project. Options go after the task's name, e.g. `LOCATION=northeurope`:
 
 | Option | Meaning |
 |---|---|
@@ -95,15 +99,15 @@ sign-ins, which are otherwise kept in a Docker volume on your machine.
 
 | Identity | Signs in with | May |
 |---|---|---|
-| `fullstack-github` | OpenID Connect, only from this repository's `dev` environment | Deploy container apps and jobs, read the rest of the resource group |
+| `flst-github` | OpenID Connect, only from this repository's `dev` environment | Deploy container apps and jobs, read the rest of the resource group |
 <!-- >>> layer:db -->
-| `fullstack-apps` | Attached to the containers that use the database | Read the secrets in the Key Vault |
+| `flst-apps` | Attached to the containers that use the database | Read the secrets in the Key Vault |
 <!-- <<< layer:db -->
-| `fullstack-dev-mcp` | A secret in your `azure-mcp/.env.local`, valid for a year | Read the resource group and its telemetry |
+| `flst-dev-mcp` | A secret in your `azure-mcp/.env.local`, valid for a year | Read the resource group and its telemetry |
 
 <!-- >>> layer:db -->
 The GitHub identity has no role on the Key Vault. It does choose which image runs with
-the `fullstack-apps` identity, so whoever can change `master` can still reach the
+the `flst-apps` identity, so whoever can change `master` can still reach the
 database: protect that branch.
 
 <!-- <<< layer:db -->
@@ -137,13 +141,13 @@ The commands below need the Azure CLI, or the Azure portal's Cloud Shell. Contai
 logs reach Log Analytics after a few minutes:
 
 ```bash
-az monitor log-analytics query --workspace "$(az monitor log-analytics workspace show --resource-group fullstack-dev --workspace-name fullstack-logs --query customerId --output tsv)" --analytics-query "ContainerAppConsoleLogs_CL | order by TimeGenerated desc | take 100 | project TimeGenerated, ContainerName_s, Log_s" --output table
+az monitor log-analytics query --workspace "$(az monitor log-analytics workspace show --resource-group flst-dev --workspace-name flst-logs --query customerId --output tsv)" --analytics-query "ContainerAppConsoleLogs_CL | order by TimeGenerated desc | take 100 | project TimeGenerated, ContainerName_s, Log_s" --output table
 ```
 
 To remove everything, including the data:
 
 ```bash
-az group delete --name fullstack-dev
+az group delete --name flst-dev
 ```
 <!-- >>> layer:db -->
 
@@ -155,5 +159,5 @@ az keyvault purge --name <name>
 ```
 <!-- <<< layer:db -->
 
-The app registration `fullstack-dev-mcp` is outside the resource group. Delete it in
+The app registration `flst-dev-mcp` is outside the resource group. Delete it in
 Entra ID.

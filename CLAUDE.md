@@ -7,8 +7,10 @@ improvising.
 
 ## Layers
 <!-- >>> layer:template -->
-This template has three layers. `task init NAME=<name> "LAYERS=db,api,web"`
-keeps only the layers an app needs and records them in `factory.json`.
+This template has three layers. `task init NAME=<name> ABBR=<abbr>
+"LAYERS=db,api,web"` keeps only the layers an app needs and records them in
+`factory.json`. `ABBR`, 4 to 6 letters, starts every name in Azure and is the
+`OTEL_SERVICE_NAMESPACE`.
 <!-- <<< layer:template -->
 
 <!-- >>> layer:db -->

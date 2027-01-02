@@ -104,8 +104,12 @@ runs its commands in its own shell, and everything else runs in Docker.
 ## Starting an app
 
 ```bash
-task init NAME=<app-name> "LAYERS=db,api,web"
+task init NAME=<app-name> ABBR=<abbr> "LAYERS=db,api,web"
 ```
+
+`ABBR` is the project's abbreviation, 4 to 6 lowercase letters. It starts every name
+in Azure (`flst-dev`, `flst-backend`) and every service in App Insights
+(`flst.backend`). Azure cannot rename resources, so choose it well.
 
 Quote `LAYERS=...`: PowerShell would otherwise split it at the commas.
 Then, for an app with an `api` layer, `task contract:update`; and in every
@@ -114,8 +118,8 @@ case commit the result, because `task verify` compares generated files with git.
 Allowed layer sets: `db`, `api`, `db,api`, `web`, `web,api`, `db,api,web`
 (`web,db` is refused: the browser reaches data only through the API).
 `init` removes the folders, compose services, tasks, hooks, CI steps and docs of
-unused layers, renames `fullstack` to the app name, writes `factory.json`
-(name, layers, template commit) and removes itself. If the app has an `api`
+unused layers, renames `fullstack` to the app name and `flst` to its
+abbreviation, writes `factory.json` (name, abbreviation, layers, template commit) and removes itself. If the app has an `api`
 layer, run `task contract:update` afterwards. `azure-mcp/` and the telemetry
 code are always kept.
 <!-- <<< layer:template -->
@@ -239,10 +243,10 @@ adds a `traceparent` header to every `/api/*` call; the Next.js proxy forwards
 it; FastAPI adopts it. The result for a single `GET /api/health` from the page:
 
 ```
-pageView     fullstack.frontend  Fullstack
-trace        fullstack.frontend  [Frontend] sending GET /api/health
-dependency   fullstack.frontend  GET /api/health                  106 ms
-trace        fullstack.frontend  [Frontend] GET /api/health response received in 111 ms
+pageView     flst.frontend  Fullstack
+trace        flst.frontend  [Frontend] sending GET /api/health
+dependency   flst.frontend  GET /api/health                  106 ms
+trace        flst.frontend  [Frontend] GET /api/health response received in 111 ms
 ```
 
 All rows share one `operation_Id`. Note there is no backend `request` row for

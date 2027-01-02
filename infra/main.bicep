@@ -3,9 +3,12 @@
 // (migrate.bicep, apps.bicep) and never changes what is here.
 
 @description('The value foundation.bicep was deployed with.')
-@minLength(3)
-@maxLength(40)
-param prefix string = 'fullstack'
+@minLength(4)
+@maxLength(6)
+param prefix string = 'flst'
+
+@description('The full project name, for the tags.')
+param project string = 'fullstack'
 
 param location string = resourceGroup().location
 
@@ -15,11 +18,14 @@ param location string = resourceGroup().location
 param allowedIpRanges string = ''
 // <<< layer:web
 
+var tags = { project: project }
+
 module monitoring 'modules/monitoring.bicep' = {
   name: 'monitoring'
   params: {
     location: location
     prefix: prefix
+    tags: tags
   }
 }
 
@@ -28,6 +34,7 @@ module network 'modules/network.bicep' = {
   params: {
     location: location
     prefix: prefix
+    tags: tags
   }
 }
 
@@ -38,16 +45,19 @@ module environment 'modules/environment.bicep' = {
     prefix: prefix
     subnetId: network.outputs.appsSubnetId
     logsName: monitoring.outputs.logsName
-    // >>> layer:web
-    // A tag, because apps.bicep can read it back: it never passes through GitHub.
-    tags: { 'allowed-ip-ranges': allowedIpRanges }
-    // <<< layer:web
+    tags: {
+      ...tags
+      // >>> layer:web
+      // A tag, because apps.bicep can read it back: it never passes through GitHub.
+      'allowed-ip-ranges': allowedIpRanges
+      // <<< layer:web
+    }
   }
 }
 
 // >>> layer:db
 resource vault 'Microsoft.KeyVault/vaults@2024-11-01' existing = {
-  name: 'kv-${uniqueString(resourceGroup().id)}'
+  name: '${prefix}-kv-${uniqueString(resourceGroup().id)}'
 }
 
 module postgres 'modules/postgres.bicep' = {
@@ -60,6 +70,7 @@ module postgres 'modules/postgres.bicep' = {
     administratorLogin: 'appadmin'
     administratorPassword: vault.getSecret('postgres-password')
     vaultName: vault.name
+    tags: tags
     subnetId: network.outputs.postgresSubnetId
     privateDnsZoneId: network.outputs.postgresDnsZoneId
   }

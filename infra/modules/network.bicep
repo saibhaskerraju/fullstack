@@ -2,6 +2,7 @@
 
 param location string
 param prefix string
+param tags object
 
 var appsSubnetRange = '10.0.0.0/26'
 // >>> layer:db
@@ -12,6 +13,7 @@ var postgresSubnetRange = '10.0.0.64/28'
 resource postgresNsg 'Microsoft.Network/networkSecurityGroups@2024-10-01' = {
   name: '${prefix}-postgres-nsg'
   location: location
+  tags: tags
   properties: {
     securityRules: [
       {
@@ -50,6 +52,7 @@ resource postgresNsg 'Microsoft.Network/networkSecurityGroups@2024-10-01' = {
 resource vnet 'Microsoft.Network/virtualNetworks@2024-10-01' = {
   name: '${prefix}-vnet'
   location: location
+  tags: tags
   properties: {
     addressSpace: {
       addressPrefixes: ['10.0.0.0/24']
@@ -97,6 +100,7 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-10-01' = {
 resource postgresDnsZone 'Microsoft.Network/privateDnsZones@2024-06-01' = {
   name: '${prefix}.private.postgres.database.azure.com'
   location: 'global'
+  tags: tags
 
   resource link 'virtualNetworkLinks' = {
     name: '${prefix}-vnet'

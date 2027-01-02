@@ -2,10 +2,13 @@
 // and the vault for the database password. main.bicep builds on this.
 targetScope = 'subscription'
 
-@description('Start of every resource name. The other Bicep files must get the same value.')
-@minLength(3)
-@maxLength(40)
-param prefix string = 'fullstack'
+@description('Abbreviation of the project: the start of every resource name. The other Bicep files must get the same value.')
+@minLength(4)
+@maxLength(6)
+param prefix string = 'flst'
+
+@description('The full project name, for the tags.')
+param project string = 'fullstack'
 
 param location string
 
@@ -18,9 +21,12 @@ param githubSubject string
 param newPostgresPassword string = ''
 // <<< layer:db
 
+var tags = { project: project }
+
 resource group 'Microsoft.Resources/resourceGroups@2024-11-01' = {
   name: '${prefix}-dev'
   location: location
+  tags: tags
 }
 
 module identities 'modules/identities.bicep' = {
@@ -29,6 +35,7 @@ module identities 'modules/identities.bicep' = {
   params: {
     location: location
     prefix: prefix
+    tags: tags
     githubSubject: githubSubject
   }
 }
@@ -39,6 +46,8 @@ module vault 'modules/vault.bicep' = {
   name: 'vault'
   params: {
     location: location
+    prefix: prefix
+    tags: tags
     readerPrincipalId: identities.outputs.appsPrincipalId
     newPostgresPassword: newPostgresPassword
   }
