@@ -1,7 +1,8 @@
 """Delete everything `setup.py` and the pipeline created for one environment.
 
 `task azure:teardown` runs this in a container, signed in as you. Safe to run again:
-it deletes what is still there. The GitHub repository and the code stay.
+it deletes what is still there. The GitHub repository stays, unless DELETE_REPO=1, and
+the code on your computer always does.
 """
 
 import os
@@ -36,16 +37,16 @@ WRITTEN = {
 }
 
 
-def allow_deleting_packages() -> None:
-    """Ask GitHub for the right to delete images, which a sign-in does not include."""
+def allow_deleting(*wanted: str) -> None:
+    """Ask GitHub for rights that a sign-in does not include."""
     answer = setup.run("gh", "api", "--include", "user")
     found = re.search("x-oauth-scopes:(.*)", answer, re.IGNORECASE)
-    scopes = found[1] if found else ""
-    if not all(scope in scopes for scope in PACKAGE_SCOPES):
-        say("Allow deleting the images in GHCR")
+    scopes = re.findall(r"[\w:]+", found[1]) if found else []
+    if not set(wanted) <= set(scopes):
+        say("Allow deleting on GitHub")
         setup.sign_in(
             *("gh", "auth", "refresh", "--hostname", "github.com"),
-            *("--scopes", ",".join(PACKAGE_SCOPES), "--insecure-storage"),
+            *("--scopes", ",".join(wanted), "--insecure-storage"),
         )
 
 
@@ -56,7 +57,9 @@ def connected_environments(repo: str) -> list[str]:
     return [name for name in names if name.startswith("AZURE_CLIENT_ID")]
 
 
-def confirm(account: dict, repo: str, group: dict | None, last: bool) -> None:
+def confirm(
+    account: dict, repo: str, group: dict | None, *, last: bool, asks: bool
+) -> None:
     """Show what is about to go, and ask for the name: this cannot be undone."""
     found = "" if group else " (not found in this subscription)"
     local = (
@@ -74,7 +77,8 @@ def confirm(account: dict, repo: str, group: dict | None, last: bool) -> None:
         f"and the variable {setup.CLIENT_ID}"
         f"{local if setup.IS_DEV else ''}"
         f"{f'\n- GHCR images: {images}' if last else ''}"
-        "\n\nThe GitHub repository and your code stay."
+        "\n\nThe GitHub repository and your code stay"
+        f"{', until you are asked about the repository at the end' if asks else ''}."
         f"{'' if last else ' So do the images: another environment uses them.'}"
     )
     if input(f"Type {RESOURCE_GROUP} to go on: ").strip() != RESOURCE_GROUP:
@@ -144,6 +148,18 @@ def delete_images(repo: str) -> None:
             setup.run("gh", "api", "--method", "DELETE", path)
 
 
+def delete_repository(repo: str) -> bool:
+    """Delete the repository, if its full name is typed. Says whether it did."""
+    print(
+        f"\n{repo} is the last thing left. Deleting it takes its code, branches, pull "
+        "requests, issues and history.\nWhat you have not pushed stays on your computer."
+    )
+    if input(f"Type {repo} to delete it, or press Enter to keep it: ").strip() != repo:
+        return False
+    setup.run("gh", "api", "--method", "DELETE", f"repos/{repo}")
+    return True
+
+
 def clear_env_files() -> None:
     """Empty the values that point at what is gone. Every other line stays."""
     for name, keys in WRITTEN.items():
@@ -154,7 +170,7 @@ def clear_env_files() -> None:
 
 
 def teardown() -> None:
-    """Every step, with all questions first. Deployments stop before anything goes."""
+    """Every step, deployments first. Only the repository has a question of its own."""
     setup.check_environment()
     repo = setup.repository(os.environ.get("REPO", ""))
     account = setup.sign_in_to_both()
@@ -162,10 +178,16 @@ def teardown() -> None:
         raise SetupError(f"your GitHub account is not an admin of {repo}")
     connected = connected_environments(repo)
     last = not set(connected) - {setup.CLIENT_ID}
+    with_repository = os.environ.get("DELETE_REPO") == "1"
+    if with_repository and not last:
+        raise SetupError(
+            f"{repo} still deploys to another environment. Delete that one first, or "
+            "leave out DELETE_REPO"
+        )
     if last:
-        allow_deleting_packages()
+        allow_deleting(*PACKAGE_SCOPES, *(["delete_repo"] if with_repository else []))
     group = setup.present_group()
-    confirm(account, repo, group, last)
+    confirm(account, repo, group, last=last, asks=with_repository)
 
     if setup.CLIENT_ID in connected:
         say("Turning deployments off")
@@ -188,8 +210,15 @@ def teardown() -> None:
         say("Clearing the .env.local files")
         clear_env_files()
 
+    # Last: every step before it needs the repository.
+    deleted = with_repository and delete_repository(repo)
+
     say("Done")
-    print("The code and the GitHub repository are still there.")
+    print(
+        "The code on your computer is still there."
+        if deleted
+        else "The code and the GitHub repository are still there."
+    )
 
 
 if __name__ == "__main__":

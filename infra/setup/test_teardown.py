@@ -45,7 +45,7 @@ def cloud(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Cloud:
     monkeypatch.setattr(setup, "succeeds", fake.succeeds)
     monkeypatch.setattr(setup, "ENV_FILES", tmp_path)
     monkeypatch.setattr("builtins.input", lambda _: setup.RESOURCE_GROUP)
-    for name in ("TENANT", "SUBSCRIPTION"):
+    for name in ("TENANT", "SUBSCRIPTION", "DELETE_REPO"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("REPO", REPO)
     for name in ("backend", "frontend"):
@@ -201,3 +201,77 @@ def test_dev_keeps_the_images_another_environment_uses(
 
     assert not [line for line in _deletions(cloud) if "packages" in line]
     assert "another environment uses them" in capsys.readouterr().out
+
+
+def _answer(monkeypatch: pytest.MonkeyPatch, *answers: str) -> None:
+    given = iter(answers)
+    monkeypatch.setattr("builtins.input", lambda _: next(given))
+
+
+def test_the_repository_goes_last_when_asked_for_and_named(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DELETE_REPO", "1")
+    _answer(monkeypatch, setup.RESOURCE_GROUP, REPO)
+    commands = []
+    monkeypatch.setattr(setup, "sign_in", lambda *command: commands.append(command))
+
+    teardown.teardown()
+
+    lines = _deletions(cloud)
+    assert lines[-1] == f"{DELETE} repos/{REPO}"
+    assert "packages" in lines[-2]
+    assert ["delete_repo" in " ".join(command) for command in commands] == [True]
+
+
+@pytest.mark.parametrize("answer", ["", "yes", "app", "octo/other"])
+def test_the_repository_stays_without_its_full_name(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    monkeypatch.setenv("DELETE_REPO", "1")
+    monkeypatch.setattr(setup, "sign_in", lambda *_: None)
+    _answer(monkeypatch, setup.RESOURCE_GROUP, answer)
+
+    teardown.teardown()
+
+    assert f"{DELETE} repos/{REPO}" not in _deletions(cloud)
+
+
+@pytest.mark.parametrize("value", ["", "0", "false"])
+def test_the_repository_is_not_asked_about_by_default(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("DELETE_REPO", value)
+    _answer(monkeypatch, setup.RESOURCE_GROUP)
+
+    teardown.teardown()
+
+    assert f"{DELETE} repos/{REPO}" not in _deletions(cloud)
+
+
+def test_the_repository_stays_when_an_earlier_step_fails(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DELETE_REPO", "1")
+    monkeypatch.setattr(setup, "sign_in", lambda *_: None)
+    _answer(monkeypatch, setup.RESOURCE_GROUP, REPO)
+
+    def fail(_: str) -> None:
+        raise setup.SetupError("no images deleted")
+
+    monkeypatch.setattr(teardown, "delete_images", fail)
+    with pytest.raises(setup.SetupError, match="no images deleted"):
+        teardown.teardown()
+    assert f"{DELETE} repos/{REPO}" not in _deletions(cloud)
+
+
+def test_the_repository_cannot_go_while_another_environment_uses_it(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DELETE_REPO", "1")
+    both = [{"name": "AZURE_CLIENT_ID"}, {"name": "AZURE_CLIENT_ID_PROD"}]
+    cloud.answers[f"gh api repos/{REPO}/actions/variables"] = {"variables": both}
+
+    with pytest.raises(setup.SetupError, match="another environment"):
+        teardown.teardown()
+    assert _deletions(cloud) == []

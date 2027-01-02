@@ -349,6 +349,7 @@ tasks:
         --env "ALLOWED_IP_RANGES={{.ALLOWED_IP_RANGES}}"
         --env "GITHUB_SUBJECT={{.GITHUB_SUBJECT}}"
         --env "RENEW_MCP_SECRET={{.RENEW_MCP_SECRET}}"
+        --env "DELETE_REPO={{.DELETE_REPO}}"
         {{.AZURE_TOOLS}} python3 setup/{{.SCRIPT}}
 
   azure:setup:
@@ -358,7 +359,7 @@ tasks:
         vars: { SCRIPT: setup.py }
 
   azure:teardown:
-    desc: "Delete one ENV (default: dev) that azure:setup and the cd workflow created, data included; a person runs this"
+    desc: "Delete one ENV (default: dev) that azure:setup and the cd workflow created, data included, and the GitHub repository with DELETE_REPO=1; a person runs this"
     cmds:
       - task: _azure-script
         vars: { SCRIPT: teardown.py }
