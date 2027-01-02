@@ -200,5 +200,9 @@ because nothing can be brought back:
 | The Azure values in your `.env.local` files | Setup |
 
 Your sign-ins are forgotten too. The repository and your local containers stay. Run it
-before you delete the repository, and again if it stops halfway. Azure keeps the deleted logs for 14 days,
-free of charge, and a new setup with the same name gets them back.
+before you delete the repository, and again if it stops halfway. Azure keeps the deleted
+logs for 14 days, free of charge, and a new setup with the same name gets them back.
+
+For a throwaway app, `task azure:teardown DELETE_REPO=1` can delete the GitHub repository
+too. Once everything else is gone, it asks for the repository's full name; any other answer
+keeps it. It refuses while another environment exists. Your local folder always stays.

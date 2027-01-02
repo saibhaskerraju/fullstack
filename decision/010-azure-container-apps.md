@@ -43,7 +43,8 @@ runs the same images as `compose.yml`, with no second way to configure them.
   beyond the newest two for as long as the environment runs them.
 - Azure keeps the load balancer and addresses of Container Apps in a second resource group.
   That comes with our own network, which keeps the database private.
-- `task azure:teardown` deletes an environment again, and the images with the last one. A
+- `task azure:teardown` deletes an environment again, and the images with the last one. The
+  repository goes only on request (`DELETE_REPO=1`), last, and after typing its name. A
   person runs it, like the setup.
 - GitHub signs in to Azure with OpenID Connect, as a managed identity that may deploy
   container apps and jobs. GitHub stores three ids and no password.
