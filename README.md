@@ -205,6 +205,7 @@ Run `task --list`. Every command runs in Docker.
 | `task mcp:up` / `task mcp:down` / `task mcp:logs` | Azure MCP server |
 | `task infra:lint` | Compile and lint the Bicep files ([infra/README.md](infra/README.md)) |
 | `task azure:setup` / `task azure:logout` | Create the Azure environment and connect GitHub to it, once per app / forget the sign-ins |
+| `task azure:teardown` | Delete all of that again, with the data, the apps and the images in GHCR |
 | `task doctor` | Verify host prerequisites |
 
 Running several stacks at once (for example one per factory job): set
@@ -281,8 +282,10 @@ service principal. Setup, required RBAC roles and a smoke test are in
 
 ## Not included (yet)
 
-- Authentication, authorisation and rate limiting. Do not expose an app built
-  from this template publicly until an auth decision is recorded.
+- Authentication, authorisation and rate limiting. A deployed app is open to
+  everyone unless you limit it
+  ([ADR-010](decision/010-azure-container-apps.md)): do not put private data in one
+  until an auth decision is recorded.
 - A production environment. `infra/` deploys a development one.
 
 ## Decision records

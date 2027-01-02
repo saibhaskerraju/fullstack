@@ -103,6 +103,9 @@ def repository(value: str) -> str:
 
 
 # >>> layer:web
+EVERYONE = "0.0.0.0/0"
+
+
 def ip_ranges(value: str) -> str:
     """The comma-separated ranges, checked. A plain address means just that one."""
     try:
@@ -113,8 +116,6 @@ def ip_ranges(value: str) -> str:
         ]
     except ValueError as error:
         raise SetupError(f"ALLOWED_IP_RANGES: {error}") from error
-    if "0.0.0.0/0" in ranges:
-        raise SetupError("ALLOWED_IP_RANGES: the app has no sign-in, so not everyone")
     joined = ",".join(ranges)
     if len(joined) > 256:
         raise SetupError("ALLOWED_IP_RANGES: 256 characters at most")
@@ -122,7 +123,7 @@ def ip_ranges(value: str) -> str:
 
 
 def chosen_ip_ranges() -> str:
-    """From ALLOWED_IP_RANGES, or asked for with the present value as default."""
+    """From ALLOWED_IP_RANGES, else what it is now, else everyone."""
     if value := os.environ.get("ALLOWED_IP_RANGES"):
         return ip_ranges(value)
     environments = az(
@@ -134,10 +135,7 @@ def chosen_ip_ranges() -> str:
         f"[?name=='{PREFIX}-env' && resourceGroup=='{RESOURCE_GROUP}']",
     )
     tags = (environments[0].get("tags") if environments else None) or {}
-    present = tags.get("allowed-ip-ranges", "")
-    print("Who may open the frontend? IPv4 addresses or CIDR ranges, comma-separated.")
-    answer = input(f"[{present or 'nobody'}]: ").strip()
-    return ip_ranges(answer or present)
+    return ip_ranges(tags.get("allowed-ip-ranges") or EVERYONE)
 
 
 # <<< layer:web
@@ -373,7 +371,9 @@ def setup() -> None:
     )
     platform_parameters: list[str] = []
     # >>> layer:web
-    platform_parameters.append(f"allowedIpRanges={chosen_ip_ranges()}")
+    ranges = chosen_ip_ranges()
+    platform_parameters.append(f"allowedIpRanges={ranges}")
+    print(f"\nFrontend open to: {'everyone' if ranges == EVERYONE else ranges}")
     # <<< layer:web
     confirm(account, repo, location)
 

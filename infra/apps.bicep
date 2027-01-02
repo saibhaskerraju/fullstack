@@ -117,7 +117,8 @@ resource backend 'Microsoft.App/containerApps@2025-07-01' = {
 // <<< layer:api
 
 // >>> layer:web
-// Written by `task azure:setup`, comma-separated. Missing or empty: nobody.
+// Written by `task azure:setup`, comma-separated; 0.0.0.0/0 is everyone.
+// Missing or empty: nobody.
 var allowedIpRanges = filter(
   split(environment.?tags[?'allowed-ip-ranges'] ?? '', ','),
   range => !empty(range)
@@ -133,7 +134,6 @@ resource frontend 'Microsoft.App/containerApps@2025-07-01' = {
     configuration: {
       activeRevisionsMode: 'Single'
       ingress: {
-        // The app has no sign-in, so it is public only to the listed ranges.
         external: !empty(allowedIpRanges)
         targetPort: 3000
         // map() and not a `for` loop, whose length must be known in advance.

@@ -82,9 +82,9 @@ Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,
 Azure Container Apps (`decision/010-azure-container-apps.md`). Run `task infra:lint`
 after changing a Bicep file. A new required setting goes into `infra/` too, or the
 deployed app fails at startup.
-Never run `task azure:setup`: it signs in as a person and creates resources that cost
-money. Ask the user to run it, also after changing `infra/main.bicep`,
-`infra/foundation.bicep` or a module.
+Never run `task azure:setup` or `task azure:teardown`: they sign in as a person, and
+create resources that cost money or delete them with their data. Ask the user to run
+the setup, also after changing `infra/main.bicep`, `infra/foundation.bicep` or a module.
 
 ## Not in scope (yet)
 - Authentication and authorisation: none in the template. Do not add any
@@ -99,7 +99,7 @@ pre-commit only.
 ## Claude Code configuration
 `.claude/settings.json` is committed and holds what the harness enforces rather
 than what an agent is asked to remember: the commit and PR attribution, an
-allowlist for this repo's own commands except `task azure:setup`, a refusal to
+allowlist for this repo's own commands except those two, a refusal to
 read or edit any `.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
 each file written. That hook formats those files with the same tools pre-commit
 uses, so `task check` does not fail on formatting. Its image versions are pinned
