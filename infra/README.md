@@ -1,7 +1,8 @@
 # Azure infrastructure
 
-Bicep for a **development** environment: Azure Container Apps, with images from
-GHCR. Why it looks like this: [ADR-010](../decision/010-azure-container-apps.md).
+Bicep for a **development** environment, and for others next to it, such as prod:
+Azure Container Apps, with images from GHCR. Why it looks like this:
+[ADR-010](../decision/010-azure-container-apps.md).
 
 ```
 internet ────────────────────────────┐
@@ -35,6 +36,12 @@ internet ───────────────────────�
 `foundation.bicep`, `main.bicep` or a module, run `task azure:setup` again: merging
 alone does not apply the change.
 
+Each environment has one resource group, `flst-<environment>`. Azure adds a second one,
+`flst-<environment>-managed`, with the load balancer and public addresses of Container
+Apps. They cost money all the time. Azure does not allow them in our own group, and
+deletes them with it: never change or delete that group yourself. `NetworkWatcherRG`,
+if you see it, is Azure's too, free, and shared by the whole subscription.
+
 Every name starts with `flst`, the project's abbreviation, and every resource has a
 `project` tag with its full name. App Insights shows the services as `flst.<name>`,
 both in Azure and from your machine.
@@ -42,8 +49,9 @@ both in Azure and from your machine.
 Apps have 0.25 CPU and 0.5 GiB each and scale to zero, so the first request after
 a quiet period is slow.
 <!-- >>> layer:db -->
-Postgres is a `Standard_B1ms` with 32 GB, no high availability and 7 days of
-backups. It runs, and costs, all the time.
+Postgres has 32 GB and no high availability: a `Standard_B1ms` with 7 days of backups in
+`dev`, a `Standard_B2s` with 35 days in any other environment. It runs, and costs, all
+the time.
 <!-- <<< layer:db -->
 
 ## Pipeline
@@ -51,7 +59,8 @@ backups. It runs, and costs, all the time.
 `.github/workflows/cd.yml` runs when `ci` passes on `master`, or by hand:
 
 1. Build each image and push it to GHCR, tagged with the commit.
-2. Delete all but the newest two images of each package.
+2. Delete all but the newest two images of each package, and those that an environment
+   other than `dev` runs.
 3. Run the migrations if there are any, deploy the apps, and wait until the new
    revisions are ready. Skipped until the setup below is done.
 
@@ -60,7 +69,26 @@ container starts. After two deployments in a row fail, the image that is still
 live is no longer in GHCR, and the app cannot start again once it has scaled to
 zero. Fix the deployment before pushing more commits.
 
-## Setup (once)
+### Other environments, such as prod
+
+`dev` is the default everywhere. To add one, a person runs the setup once more:
+
+```bash
+task azure:setup ENV=prod
+```
+
+`ENV` is 2 to 8 lowercase letters. The environment gets its own resource group, network,
+database, Key Vault, identities and GitHub environment; `SUBSCRIPTION` puts it in another
+subscription. Your `.env.local` files and the local Azure MCP server stay with `dev`.
+
+Merges deploy to `dev` only. To deploy to another one, run the `cd` workflow in GitHub with
+its name as the environment. That builds nothing: it deploys the images of the newest
+commit on `master`, which `dev` already has, after running the migrations there.
+
+Only the database is larger there; the apps still scale to zero. Before an environment
+holds real users' data, decide on what [ADR-010](../decision/010-azure-container-apps.md) lists for production.
+
+## Setup (once for each environment)
 
 A person runs this, not an agent: it signs in as you, and it creates resources that
 cost money. You need:
@@ -82,6 +110,7 @@ until you type `yes`. It stops if `flst-dev` belongs to another project. Options
 
 | Option | Meaning |
 |---|---|
+| `ENV` | The environment, `dev` by default |
 | `LOCATION` | Azure region, `westeurope` by default. Only counts the first time |
 | `SUBSCRIPTION`, `TENANT` | Which ones, if your account has several |
 <!-- >>> layer:web -->
@@ -102,11 +131,11 @@ sign-ins, which are otherwise kept in a Docker volume on your machine.
 
 | Identity | Signs in with | May |
 |---|---|---|
-| `flst-github` | OpenID Connect, only from this repository's `dev` environment | Deploy container apps and jobs, read the rest of the resource group |
+| `flst-github` | OpenID Connect, only from this repository's GitHub environment of the same name | Deploy container apps and jobs, read the rest of the resource group |
 <!-- >>> layer:db -->
 | `flst-apps` | Attached to the containers that use the database | Read the secrets in the Key Vault |
 <!-- <<< layer:db -->
-| `flst-dev-mcp` | A secret in your `azure-mcp/.env.local`, valid for a year | Read the resource group and its telemetry |
+| `flst-dev-mcp`, for `dev` only | A secret in your `azure-mcp/.env.local`, valid for a year | Read the resource group and its telemetry |
 
 <!-- >>> layer:db -->
 The GitHub identity has no role on the Key Vault. It does choose which image runs with
@@ -118,7 +147,7 @@ database: protect that branch.
 
 | Where | What |
 |---|---|
-| GitHub | `AZURE_CLIENT_ID` (repository variable; turns deployments on), `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (secrets of the `dev` environment, to keep them out of public logs). None of them is a password |
+| GitHub | `AZURE_CLIENT_ID` (repository variable; turns deployments on; `AZURE_CLIENT_ID_PROD` for `prod`), `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (secrets of the GitHub environment, to keep them out of public logs). None of them is a password |
 <!-- >>> layer:db -->
 | Key Vault | The generated Postgres password, and the connection string made from it. Nobody has to see them |
 <!-- <<< layer:db -->
@@ -153,6 +182,9 @@ az monitor log-analytics query --workspace "$(az monitor log-analytics workspace
 task azure:teardown
 ```
 
+This deletes `dev`; `ENV=prod` deletes that one instead. The images go with the last
+environment, and the last two rows below only with `dev`.
+
 A person runs this. It shows what goes and asks for the name of the resource group,
 because nothing can be brought back:
 
@@ -162,11 +194,11 @@ because nothing can be brought back:
 <!-- >>> layer:db -->
 | The Key Vault, which Azure would keep for 7 days | Setup |
 <!-- <<< layer:db -->
-| The app registration `flst-dev-mcp` | Setup |
-| The GitHub environment `dev` with its secrets, and `AZURE_CLIENT_ID` | Setup |
+| The GitHub environment with its secrets, and `AZURE_CLIENT_ID` | Setup |
 | The app's images in GHCR. GitHub asks once more for the right to delete them | Pipeline |
-| The Azure values in your `.env.local` files, and both sign-ins | Setup |
+| The app registration `flst-dev-mcp` | Setup |
+| The Azure values in your `.env.local` files | Setup |
 
-The repository and your local containers stay. Run it before you delete the
-repository, and again if it stops halfway. Azure keeps the deleted logs for 14 days,
+Your sign-ins are forgotten too. The repository and your local containers stay. Run it
+before you delete the repository, and again if it stops halfway. Azure keeps the deleted logs for 14 days,
 free of charge, and a new setup with the same name gets them back.

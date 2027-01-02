@@ -81,7 +81,7 @@ import if a required one is missing or empty.
 
 | Variable | Example | Purpose |
 |---|---|---|
-| `ENV_MODE` | `local` / `prd` | Exported to App Insights as `deployment.environment`; set `prd` where the app is deployed |
+| `ENV_MODE` | `local` / `dev` / ... | Exported to App Insights as `deployment.environment`; a deployment sets its environment's name |
 | `LOG_LEVEL` | `INFO` | Least serious log line to write and send: `DEBUG`, `INFO`, `WARNING` or `ERROR`. Empty means `INFO`; any other name stops the app at startup |
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `8000` | Bind port |

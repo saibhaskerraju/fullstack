@@ -3,6 +3,7 @@
 param location string
 param prefix string
 param tags object
+param environmentName string
 param githubSubject string
 
 // GitHub's pipeline. It deploys container apps and jobs, and reads the rest of
@@ -13,7 +14,7 @@ resource github 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = 
   tags: tags
 
   resource trust 'federatedIdentityCredentials' = {
-    name: 'github-dev'
+    name: 'github-${environmentName}'
     properties: {
       issuer: 'https://token.actions.githubusercontent.com'
       subject: githubSubject

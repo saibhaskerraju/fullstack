@@ -343,6 +343,7 @@ tasks:
         --mount "type=bind,source={{toSlash .ROOT_DIR}}/infra,target=/infra,readonly"
         --mount "type=bind,source={{toSlash .ROOT_DIR}}/azure-mcp/.env.local,target=/env/azure-mcp"
         {{.BACKEND_FILE}} {{.FRONTEND_FILE}}
+        --env "ENVIRONMENT={{.ENV}}"
         --env "REPO={{.REPO}}" --env "LOCATION={{.LOCATION}}"
         --env "TENANT={{.TENANT}}" --env "SUBSCRIPTION={{.SUBSCRIPTION}}"
         --env "ALLOWED_IP_RANGES={{.ALLOWED_IP_RANGES}}"
@@ -351,13 +352,13 @@ tasks:
         {{.AZURE_TOOLS}} python3 setup/{{.SCRIPT}}
 
   azure:setup:
-    desc: "Create the Azure environment and connect GitHub to it; a person runs this, once per app"
+    desc: "Create the Azure environment and connect GitHub to it; a person runs this, once for each ENV (default: dev)"
     cmds:
       - task: _azure-script
         vars: { SCRIPT: setup.py }
 
   azure:teardown:
-    desc: "Delete everything azure:setup and the cd workflow created, data included; a person runs this"
+    desc: "Delete one ENV (default: dev) that azure:setup and the cd workflow created, data included; a person runs this"
     cmds:
       - task: _azure-script
         vars: { SCRIPT: teardown.py }

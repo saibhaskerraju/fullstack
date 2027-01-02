@@ -10,6 +10,11 @@ param prefix string = 'flst'
 @description('The full project name, for the tags.')
 param project string = 'fullstack'
 
+@description('dev, or another environment of the same project, such as prod. Each has its own resource group.')
+@minLength(2)
+@maxLength(8)
+param environmentName string = 'dev'
+
 param location string
 
 @description('Which GitHub workflow runs may sign in, e.g. repo:<owner>/<repo>:environment:dev')
@@ -24,7 +29,7 @@ param newPostgresPassword string = ''
 var tags = { project: project }
 
 resource group 'Microsoft.Resources/resourceGroups@2024-11-01' = {
-  name: '${prefix}-dev'
+  name: '${prefix}-${environmentName}'
   location: location
   tags: tags
 }
@@ -36,6 +41,7 @@ module identities 'modules/identities.bicep' = {
     location: location
     prefix: prefix
     tags: tags
+    environmentName: environmentName
     githubSubject: githubSubject
   }
 }

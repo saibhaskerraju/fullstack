@@ -37,8 +37,14 @@ runs the same images as `compose.yml`, with no second way to configure them.
 - **Two parts, two identities.** A person runs `task azure:setup`, which creates what
   lasts: network, telemetry, identities and roles, and the database. The pipeline only
   deploys containers, so a merge cannot change the network or the data.
-- `task azure:teardown` deletes all of it again, the images included. A person runs
-  it, like the setup.
+- **Environments** (added on 2027-01-02): `ENV` names one, `dev` by default. Each has its
+  own resource group, network, data and identities. Merges deploy to `dev`; a person
+  starts every other deployment, which reuses the images `dev` has. Those images are kept
+  beyond the newest two for as long as the environment runs them.
+- Azure keeps the load balancer and addresses of Container Apps in a second resource group.
+  That comes with our own network, which keeps the database private.
+- `task azure:teardown` deletes an environment again, and the images with the last one. A
+  person runs it, like the setup.
 - GitHub signs in to Azure with OpenID Connect, as a managed identity that may deploy
   container apps and jobs. GitHub stores three ids and no password.
 <!-- >>> layer:db -->
@@ -66,5 +72,5 @@ runs the same images as `compose.yml`, with no second way to configure them.
   by someone with the Owner role.
 - The images must be public. A private repository needs a registry sign-in, which this
   does not have.
-- Production needs its own decision: sign-in, high availability, a database user
+- `ENV=prod` gives a larger database with longer backups, and nothing else. Production needs its own decision: sign-in, high availability, a database user
   with fewer rights, and replicas that do not scale to zero.
