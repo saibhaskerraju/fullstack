@@ -106,6 +106,9 @@ jobs:
           task contract:update
           git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -qm "chore: initialise the app"
+          # As after the app's first push. On master this is still the template, whose
+          # example migration is gone from the app, and db:immutable refuses that.
+          git update-ref refs/remotes/origin/master HEAD
           task env:local
 
       - name: The new app's definition of done
