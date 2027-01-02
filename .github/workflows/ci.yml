@@ -30,7 +30,7 @@ jobs:
         run: task infra:lint
 
       - name: Test the Azure setup script
-        run: uvx pytest -q infra/setup/test_setup.py
+        run: uvx pytest -q infra/setup
 
   verify:
     runs-on: ubuntu-latest

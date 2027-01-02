@@ -231,6 +231,19 @@ def test_no_secret_is_printed(cloud: Cloud, capsys: pytest.CaptureFixture[str]) 
     assert MCP_SECRET not in "".join(line for line, _, _ in cloud.calls)
 
 
+@pytest.mark.parametrize("tenant", ["", "my-tenant"])
+def test_azure_sign_in_does_not_use_a_device_code(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch, tenant: str
+) -> None:
+    cloud.missing.add("az account get-access-token")
+    monkeypatch.setenv("TENANT", tenant)
+    commands = []
+    monkeypatch.setattr(setup, "sign_in", lambda *command: commands.append(command))
+    setup.sign_in_to_both()
+    expected = ("python3", "/infra/setup/az_login.py")
+    assert commands == [(*expected, "--tenant", tenant) if tenant else expected]
+
+
 def test_nothing_changes_without_a_yes(
     cloud: Cloud, monkeypatch: pytest.MonkeyPatch
 ) -> None:
