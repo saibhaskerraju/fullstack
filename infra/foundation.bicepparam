@@ -2,6 +2,7 @@
 // a command line. infra/setup/setup.py sets them.
 using 'foundation.bicep'
 
+param environmentName = readEnvironmentVariable('ENVIRONMENT', 'dev')
 param location = readEnvironmentVariable('LOCATION')
 param githubSubject = readEnvironmentVariable('GITHUB_SUBJECT')
 // >>> layer:db

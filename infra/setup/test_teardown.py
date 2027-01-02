@@ -32,7 +32,7 @@ def cloud(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Cloud:
             _vault("own-kv", setup.RESOURCE_GROUP),
             _vault("other-kv", f"{setup.RESOURCE_GROUP}-other"),
         ],
-        "az deployment sub list": [{"name": setup.PREFIX}, {"name": "other"}],
+        "az deployment sub list": [{"name": setup.RESOURCE_GROUP}, {"name": "other"}],
         "gh api --include user": "X-Oauth-Scopes: delete:packages, read:packages",
         f"gh api repos/{REPO}/actions/variables": {
             "variables": [{"name": "AZURE_CLIENT_ID"}, {"name": "OTHER"}]
@@ -74,7 +74,7 @@ def test_everything_is_deleted_after_deployments_stop(cloud: Cloud) -> None:
         # >>> layer:db
         "az keyvault purge --name own-kv --location uae --output json",
         # <<< layer:db
-        f"az deployment sub delete --name {setup.PREFIX} --output json",
+        f"az deployment sub delete --name {setup.RESOURCE_GROUP} --output json",
         ENVIRONMENT,
         *(
             f"{DELETE} users/octo/packages/container/{package}"
@@ -167,3 +167,37 @@ def test_the_summary_names_the_subscription_and_the_data(
     shown = capsys.readouterr().out
     assert ACCOUNT["id"] in shown
     assert "all its data" in shown
+
+
+def test_one_of_two_environments_goes_without_the_images_and_local_files(
+    prod: None, cloud: Cloud, tmp_path: Path
+) -> None:
+    before = {path.name: path.read_text() for path in tmp_path.iterdir()}
+    both = [{"name": "AZURE_CLIENT_ID"}, {"name": "AZURE_CLIENT_ID_PROD"}]
+    cloud.answers |= {
+        f"gh api repos/{REPO}/actions/variables": {"variables": both},
+        f"gh api repos/{REPO}/environments": {
+            "environments": [{"name": "dev"}, {"name": "prod"}]
+        },
+    }
+
+    teardown.teardown()
+
+    lines = _deletions(cloud)
+    assert lines[0] == f"{VARIABLE}_PROD"
+    assert lines[-1] == f"{DELETE} repos/{REPO}/environments/prod"
+    assert f"az group delete --name {setup.PREFIX}-prod --yes --output json" in lines
+    assert not [line for line in lines if "packages" in line or "az ad" in line]
+    assert {path.name: path.read_text() for path in tmp_path.iterdir()} == before
+
+
+def test_dev_keeps_the_images_another_environment_uses(
+    cloud: Cloud, capsys: pytest.CaptureFixture[str]
+) -> None:
+    both = [{"name": "AZURE_CLIENT_ID"}, {"name": "AZURE_CLIENT_ID_PROD"}]
+    cloud.answers[f"gh api repos/{REPO}/actions/variables"] = {"variables": both}
+
+    teardown.teardown()
+
+    assert not [line for line in _deletions(cloud) if "packages" in line]
+    assert "another environment uses them" in capsys.readouterr().out

@@ -22,6 +22,9 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
         sharedKey: logs.listKeys().primarySharedKey
       }
     }
+    // Azure puts the load balancer and public addresses in a group of its own, and
+    // deletes it with the environment. Only its name is ours to choose, once.
+    infrastructureResourceGroup: '${resourceGroup().name}-managed'
     vnetConfiguration: {
       infrastructureSubnetId: subnetId
       // The environment can take public traffic; each app decides if it does.

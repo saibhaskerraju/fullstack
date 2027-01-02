@@ -1,5 +1,6 @@
 # After `ci` passes on master: build the images, push them to GHCR, keep the
 # newest two of each, and deploy to Azure Container Apps (infra/README.md).
+# By hand, it can also deploy the newest commit's images to another environment.
 name: cd
 
 on:
@@ -8,6 +9,10 @@ on:
     types: [completed]
     branches: [master]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy. Anything but dev gets the images dev already has
+        default: dev
 
 permissions: {}
 
@@ -21,13 +26,48 @@ env:
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
-  images:
+  target:
     # `push` only: a fork's pull request can also come from a branch called master.
     if: >-
       github.ref == 'refs/heads/master' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      environment: ${{ steps.target.outputs.environment }}
+      client-id: ${{ steps.target.outputs.client-id }}
+    steps:
+      # `task azure:setup` stores one repository variable for each environment. An
+      # environment's own variables cannot decide whether a job runs.
+      - name: Find the environment
+        id: target
+        env:
+          ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+          DEV_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          OTHER_CLIENT_ID: ${{ vars[format('AZURE_CLIENT_ID_{0}', inputs.environment)] }}
+        run: |
+          if ! [[ $ENVIRONMENT =~ ^[a-z]{2,8}$ ]]; then
+            echo "::error::The environment must be 2 to 8 lowercase letters, such as dev or prod."
+            exit 1
+          fi
+          client_id=$DEV_CLIENT_ID
+          if [ "$ENVIRONMENT" != dev ]; then
+            client_id=$OTHER_CLIENT_ID
+            if [ -z "$client_id" ]; then
+              echo "::error::$ENVIRONMENT does not exist. Run 'task azure:setup ENV=$ENVIRONMENT' first."
+              exit 1
+            fi
+          fi
+          {
+            echo "environment=$ENVIRONMENT"
+            echo "client-id=$client_id"
+          } >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: target
+    if: needs.target.outputs.environment == 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -82,7 +122,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
+      deployments: read
       packages: write
     strategy:
       fail-fast: false
@@ -100,24 +142,28 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Keep the newest two images
+      - name: Keep the newest two images, and what other environments run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/prune-images.sh "$GITHUB_REPOSITORY_OWNER" "fullstack-${{ matrix.image }}" "$SHA" 2
+        run: |
+          in_use=$(.github/scripts/deployed-commits.sh "$GITHUB_REPOSITORY")
+          .github/scripts/prune-images.sh "$GITHUB_REPOSITORY_OWNER" "fullstack-${{ matrix.image }}" "$SHA" 2 "$in_use"
 
   deploy:
-    needs: images
-    # Skipped until `task azure:setup` has run. A repository variable: an
-    # environment's own variables and secrets are not readable here.
-    if: vars.AZURE_CLIENT_ID != ''
+    needs: [target, images]
+    # Skipped until `task azure:setup` has run. Only dev builds images.
+    if: >-
+      !cancelled() && needs.target.outputs.client-id != '' &&
+      needs.images.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: dev
+    environment: ${{ needs.target.outputs.environment }}
     permissions:
       contents: read
       id-token: write
     env:
-      RESOURCE_GROUP: flst-dev
+      ENVIRONMENT: ${{ needs.target.outputs.environment }}
+      RESOURCE_GROUP: flst-${{ needs.target.outputs.environment }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -125,7 +171,7 @@ jobs:
 
       - uses: azure/login@v3
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          client-id: ${{ needs.target.outputs.client-id }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
@@ -143,6 +189,27 @@ jobs:
             echo "FRONTEND_IMAGE=$registry/fullstack-frontend:$SHA"
             # <<< layer:web
           } >> "$GITHUB_ENV"
+
+      # As Azure pulls them: without signing in.
+      - name: Check that the images are published
+        run: |
+          images=(
+            # >>> layer:db
+            "$DB_IMAGE"
+            # <<< layer:db
+            # >>> layer:api
+            "$BACKEND_IMAGE"
+            # <<< layer:api
+            # >>> layer:web
+            "$FRONTEND_IMAGE"
+            # <<< layer:web
+          )
+          for image in "${images[@]}"; do
+            if ! docker manifest inspect "$image" > /dev/null; then
+              echo "::error::$image is missing or not public. Wait until cd has run for this commit, then try again."
+              exit 1
+            fi
+          done
 
       # The version in infra/setup/Dockerfile; bump them together.
       - name: Install Bicep
@@ -179,6 +246,7 @@ jobs:
       - name: Deploy the apps
         run: |
           parameters=(
+            envMode="$ENVIRONMENT"
             # >>> layer:api
             backendImage="$BACKEND_IMAGE"
             # <<< layer:api

@@ -1,4 +1,4 @@
-"""Create an app's Azure development environment and connect GitHub to it.
+"""Create an Azure environment of the app and connect GitHub to it.
 
 `task azure:setup` runs this in a container, signed in as you. Safe to run again:
 it changes what differs and keeps the database password and the MCP secret.
@@ -26,9 +26,14 @@ from pathlib import Path
 PROJECT = "fullstack"
 # The project's abbreviation, which starts every name in Azure.
 PREFIX = "flst"
-RESOURCE_GROUP = f"{PREFIX}-dev"
-MCP_APP = f"{PREFIX}-dev-mcp"
-GITHUB_ENVIRONMENT = "dev"
+# ENV of the task. It names the resource group and the GitHub environment.
+ENVIRONMENT = os.environ.get("ENVIRONMENT") or "dev"
+# Merges deploy to this one, and the local .env.local files and MCP server use it.
+IS_DEV = ENVIRONMENT == "dev"
+RESOURCE_GROUP = f"{PREFIX}-{ENVIRONMENT}"
+MCP_APP = f"{PREFIX}-{ENVIRONMENT}-mcp"
+# The repository variable that lets cd.yml deploy to this environment.
+CLIENT_ID = "AZURE_CLIENT_ID" if IS_DEV else f"AZURE_CLIENT_ID_{ENVIRONMENT.upper()}"
 INFRA = Path("/infra")
 # The task mounts each .env.local file here, and nothing else from the repo.
 ENV_FILES = Path("/env")
@@ -92,6 +97,12 @@ def say(text: str) -> None:
 
 
 # --- Input -------------------------------------------------------------------
+
+
+def check_environment() -> None:
+    """Refuse a name that Azure, GitHub or the Bicep files cannot use."""
+    if not re.fullmatch("[a-z]{2,8}", ENVIRONMENT):
+        raise SetupError("ENV must be 2 to 8 lowercase letters, such as dev or prod")
 
 
 def repository(value: str) -> str:
@@ -184,7 +195,7 @@ def subject(repo: str) -> str:
         )
     if not prefix.startswith("repo:"):
         prefix = f"repo:{prefix}"
-    return f"{prefix}:environment:{GITHUB_ENVIRONMENT}"
+    return f"{prefix}:environment:{ENVIRONMENT}"
 
 
 def present_group() -> dict | None:
@@ -208,7 +219,7 @@ def confirm(account: dict, repo: str, location: str) -> None:
         f"\nSigned in as:   {account['user']['name']}"
         f"\nProject:        {PROJECT}, abbreviated {PREFIX}"
         f"\nResource group: {RESOURCE_GROUP} in {location}"
-        f"\nGitHub:         {repo}, environment {GITHUB_ENVIRONMENT}"
+        f"\nGitHub:         {repo}, environment {ENVIRONMENT}"
         "\n\nThis creates or updates Azure resources that cost money."
     )
     if input("Type yes to go on: ").strip().lower() != "yes":
@@ -243,7 +254,7 @@ def sign_in_to_both() -> dict:
 
 def deploy(scope: str, *args: str, **env: str) -> dict:
     """Deploy a Bicep file and return its outputs."""
-    result = az("deployment", scope, "create", "--name", PREFIX, *args, **env)
+    result = az("deployment", scope, "create", "--name", RESOURCE_GROUP, *args, **env)
     outputs = result["properties"].get("outputs") or {}
     return {name: output["value"] for name, output in outputs.items()}
 
@@ -257,7 +268,7 @@ def register_providers() -> None:
 
 def connect_github(repo: str, account: dict, client_id: str) -> None:
     """Create the environment and store the three ids. None of them is a password."""
-    environment = f"repos/{repo}/environments/{GITHUB_ENVIRONMENT}"
+    environment = f"repos/{repo}/environments/{ENVIRONMENT}"
     if not succeeds("gh", "api", environment):
         policy = {"protected_branches": False, "custom_branch_policies": True}
         body = json.dumps({"deployment_branch_policy": policy})
@@ -266,7 +277,7 @@ def connect_github(repo: str, account: dict, client_id: str) -> None:
     policy = gh_api(environment).get("deployment_branch_policy") or {}
     if not policy.get("custom_branch_policies"):
         raise SetupError(
-            f"the GitHub environment {GITHUB_ENVIRONMENT} exists and is not limited to "
+            f"the GitHub environment {ENVIRONMENT} exists and is not limited to "
             "master. In its settings, choose `Selected branches and tags`"
         )
     policies = gh_api(f"{environment}/deployment-branch-policies")
@@ -284,11 +295,11 @@ def connect_github(repo: str, account: dict, client_id: str) -> None:
     ):
         run(
             *("gh", "secret", "set", name, "--repo", repo),
-            *("--env", GITHUB_ENVIRONMENT),
+            *("--env", ENVIRONMENT),
             stdin=value,
         )
     # Last: cd.yml deploys once this exists. A job's `if` cannot read a secret.
-    run("gh", "variable", "set", "AZURE_CLIENT_ID", "--repo", repo, stdin=client_id)
+    run("gh", "variable", "set", CLIENT_ID, "--repo", repo, stdin=client_id)
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -357,8 +368,26 @@ def connect_mcp(account: dict) -> None:
     write_env(path, values)
 
 
+def connect_local(account: dict, connection_string: str) -> None:
+    """Point this computer's .env.local files and MCP server at the environment."""
+    say("Filling in the .env.local files")
+    telemetry = {
+        "APPLICATIONINSIGHTS_CONNECTION_STRING": connection_string,
+        # App Insights shows each service as <namespace>.<name>, as it does in Azure.
+        "OTEL_SERVICE_NAMESPACE": PREFIX,
+    }
+    for name in ("backend", "frontend"):
+        if (path := ENV_FILES / name).exists():
+            write_env(path, telemetry)
+
+    # Last: it needs a right in Entra ID that the rest does not.
+    say("Creating the read-only identity of the local Azure MCP server")
+    connect_mcp(account)
+
+
 def setup() -> None:
     """Every step, in an order where a failure leaves nothing half connected."""
+    check_environment()
     repo = repository(os.environ.get("REPO", ""))
     account = sign_in_to_both()
     if not gh_api(f"repos/{repo}").get("permissions", {}).get("admin"):
@@ -370,6 +399,9 @@ def setup() -> None:
         group["location"] if group else os.environ.get("LOCATION") or "westeurope"
     )
     platform_parameters: list[str] = []
+    # >>> layer:db
+    platform_parameters.append(f"environmentName={ENVIRONMENT}")
+    # <<< layer:db
     # >>> layer:web
     ranges = chosen_ip_ranges()
     platform_parameters.append(f"allowedIpRanges={ranges}")
@@ -381,7 +413,11 @@ def setup() -> None:
     register_providers()
 
     say("Creating the resource group, identities and roles")
-    environment = {"LOCATION": location, "GITHUB_SUBJECT": github_subject}
+    environment = {
+        "ENVIRONMENT": ENVIRONMENT,
+        "LOCATION": location,
+        "GITHUB_SUBJECT": github_subject,
+    }
     # >>> layer:db
     environment["NEW_POSTGRES_PASSWORD"] = password_to_write(account["id"], group)
     # <<< layer:db
@@ -400,30 +436,21 @@ def setup() -> None:
         *(("--parameters", *platform_parameters) if platform_parameters else ()),
     )
 
-    say("Filling in the .env.local files")
-    telemetry = {
-        "APPLICATIONINSIGHTS_CONNECTION_STRING": platform[
-            "appInsightsConnectionString"
-        ],
-        # App Insights shows each service as <namespace>.<name>, as it does in Azure.
-        "OTEL_SERVICE_NAMESPACE": PREFIX,
-    }
-    for name in ("backend", "frontend"):
-        if (path := ENV_FILES / name).exists():
-            write_env(path, telemetry)
-
     say("Connecting GitHub")
     connect_github(repo, account, foundation["githubClientId"])
 
-    # Last: it needs a right in Entra ID that the rest does not.
-    say("Creating the read-only identity of the local Azure MCP server")
-    connect_mcp(account)
+    if IS_DEV:
+        connect_local(account, platform["appInsightsConnectionString"])
 
     say("Done")
     print(
         "The next merge to master deploys the app. To deploy now, run the `cd`\n"
-        "workflow in GitHub. `task azure:logout` forgets both sign-ins."
+        "workflow in GitHub."
+        if IS_DEV
+        else "Merges do not deploy here. To deploy what dev runs, run the `cd` workflow\n"
+        f"in GitHub with the environment {ENVIRONMENT}."
     )
+    print("`task azure:logout` forgets both sign-ins.")
 
 
 def main() -> int:

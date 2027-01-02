@@ -1,9 +1,12 @@
-// Postgres with development settings: smallest burstable size, no high
-// availability, a week of local backups, reachable only from the virtual network.
+// Postgres with development settings: a small burstable size, no high availability,
+// local backups, reachable only from the virtual network.
 
 param location string
 param tags object
 param serverName string
+@description('A burstable size. Small ones accept few connections: apps.bicep limits the replicas.')
+param size string
+param backupDays int
 param databaseName string
 param administratorLogin string
 @secure()
@@ -17,7 +20,7 @@ resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
   location: location
   tags: tags
   sku: {
-    name: 'Standard_B1ms'
+    name: size
     tier: 'Burstable'
   }
   properties: {
@@ -31,7 +34,7 @@ resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
       autoGrow: 'Disabled'
     }
     backup: {
-      backupRetentionDays: 7
+      backupRetentionDays: backupDays
       geoRedundantBackup: 'Disabled'
     }
     highAvailability: {

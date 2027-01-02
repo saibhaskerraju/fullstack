@@ -310,3 +310,46 @@ def test_a_failed_command_is_reported_by_its_first_words() -> None:
     with pytest.raises(setup.SetupError) as error:
         setup.run(sys.executable, "-c", "raise SystemExit(3)", "x", "y", "hidden")
     assert "hidden" not in str(error.value)
+
+
+def test_dev_is_the_default_environment() -> None:
+    assert setup.RESOURCE_GROUP == f"{setup.PREFIX}-dev"
+    assert setup.CLIENT_ID == "AZURE_CLIENT_ID"
+
+
+def test_another_environment_is_separate_and_leaves_local_files_alone(
+    prod: None, cloud: Cloud, tmp_path: Path
+) -> None:
+    before = {path.name: path.read_text() for path in tmp_path.iterdir()}
+    environment = f"gh api repos/{REPO}/environments/prod"
+    cloud.answers |= {
+        environment: LIMITED,
+        f"{environment}/deployment": {"branch_policies": []},
+    }
+
+    setup.setup()
+
+    foundation = cloud.find("az deployment sub")[0][2]
+    assert foundation["ENVIRONMENT"] == "prod"
+    assert foundation["GITHUB_SUBJECT"] == "repo:octo@1/app@2:environment:prod"
+    group = f"--resource-group {setup.PREFIX}-prod"
+    platform = cloud.find("az deployment group")[0][0]
+    assert group in platform
+    # >>> layer:db
+    assert "environmentName=prod" in platform
+    # <<< layer:db
+    assert cloud.find("gh variable set AZURE_CLIENT_ID_PROD")
+    assert all("--env prod" in line for line, _, _ in cloud.find("gh secret set"))
+    assert not cloud.find("az ad")
+    assert {path.name: path.read_text() for path in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("name", ["Prod", "p", "pre-prod", "production"])
+def test_an_unusable_environment_name_is_refused(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setattr(setup, "ENVIRONMENT", name)
+
+    with pytest.raises(setup.SetupError, match="ENV must be"):
+        setup.setup()
+    assert cloud.calls == []

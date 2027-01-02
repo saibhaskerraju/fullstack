@@ -12,6 +12,11 @@ param project string = 'fullstack'
 
 param location string = resourceGroup().location
 
+// >>> layer:db
+@description('The value foundation.bicep was deployed with.')
+param environmentName string = 'dev'
+// <<< layer:db
+
 // >>> layer:web
 @description('Comma-separated IPv4 CIDR ranges that may open the frontend. 0.0.0.0/0: everyone. Empty: nobody.')
 @maxLength(256)
@@ -56,6 +61,9 @@ module environment 'modules/environment.bicep' = {
 }
 
 // >>> layer:db
+// dev is cheap. Any other environment gets twice the memory and the longest backups.
+var isDev = environmentName == 'dev'
+
 resource vault 'Microsoft.KeyVault/vaults@2024-11-01' existing = {
   name: '${prefix}-kv-${uniqueString(resourceGroup().id)}'
 }
@@ -66,6 +74,8 @@ module postgres 'modules/postgres.bicep' = {
     location: location
     // Server names are unique across Azure. migrate.bicep builds the same name.
     serverName: '${prefix}-pg-${uniqueString(resourceGroup().id)}'
+    size: isDev ? 'Standard_B1ms' : 'Standard_B2s'
+    backupDays: isDev ? 7 : 35
     databaseName: 'app'
     administratorLogin: 'appadmin'
     administratorPassword: vault.getSecret('postgres-password')
