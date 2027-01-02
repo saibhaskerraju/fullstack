@@ -1,0 +1,163 @@
+# Azure infrastructure
+
+Bicep for a **development** environment: Azure Container Apps, with images from
+GHCR. Why it looks like this: [ADR-010](../decision/010-azure-container-apps.md).
+
+```
+internet ── allowed IP ranges only ──┐
+                                     ▼
+ virtual network 10.0.0.0/24
+   apps 10.0.0.0/26         Container Apps environment
+<!-- >>> layer:web -->
+                              frontend   public to the allowed IP ranges
+<!-- <<< layer:web -->
+<!-- >>> layer:api -->
+                              backend    inside the environment only
+<!-- <<< layer:api -->
+<!-- >>> layer:db -->
+                              migrate    Flyway job, run by each deployment
+   postgres 10.0.0.64/28    Postgres 18, no public endpoint, port 5432 from apps
+<!-- <<< layer:db -->
+```
+
+| File | Deploys | Run by |
+|---|---|---|
+| `foundation.bicep` | Resource group, identities and roles, and the Key Vault if there is a database | You: `task azure:setup` |
+| `main.bicep` | Application Insights, Log Analytics, network, Container Apps environment, and Postgres if the app has a database | You: `task azure:setup` |
+<!-- >>> layer:db -->
+| `migrate.bicep` | The Flyway job | Pipeline |
+<!-- <<< layer:db -->
+<!-- >>> layer:code -->
+| `apps.bicep` | The container apps, after the migrations | Pipeline |
+<!-- <<< layer:code -->
+
+**The pipeline deploys containers and nothing else.** After changing
+`foundation.bicep`, `main.bicep` or a module, run `task azure:setup` again: merging
+alone does not apply the change.
+
+Every name starts with `flst`, the project's abbreviation, and every resource has a
+`project` tag with its full name. App Insights shows the services as `flst.<name>`,
+both in Azure and from your machine.
+
+Apps have 0.25 CPU and 0.5 GiB each and scale to zero, so the first request after
+a quiet period is slow.
+<!-- >>> layer:db -->
+Postgres is a `Standard_B1ms` with 32 GB, no high availability and 7 days of
+backups. It runs, and costs, all the time.
+<!-- <<< layer:db -->
+
+## Pipeline
+
+`.github/workflows/cd.yml` runs when `ci` passes on `master`, or by hand:
+
+1. Build each image and push it to GHCR, tagged with the commit.
+2. Delete all but the newest two images of each package.
+3. Run the migrations if there are any, deploy the apps, and wait until the new
+   revisions are ready. Skipped until the setup below is done.
+
+**Two images is a short history.** Container Apps pulls an image again each time a
+container starts. After two deployments in a row fail, the image that is still
+live is no longer in GHCR, and the app cannot start again once it has scaled to
+zero. Fix the deployment before pushing more commits.
+
+## Setup (once)
+
+A person runs this, not an agent: it signs in as you, and it creates resources that
+cost money. You need:
+
+- the Owner role on the subscription
+- the right to create app registrations in Entra ID, for the last step only
+- admin rights on the GitHub repository
+
+```bash
+task azure:setup
+```
+
+It runs `az` and `gh` in a container. Each one shows a code to enter in your browser.
+It then shows the subscription, resource group and repository, and changes nothing
+until you type `yes`. It stops if `flst-dev` belongs to another project. Options go after the task's name, e.g. `LOCATION=northeurope`:
+
+| Option | Meaning |
+|---|---|
+| `LOCATION` | Azure region, `westeurope` by default. Only counts the first time |
+| `SUBSCRIPTION`, `TENANT` | Which ones, if your account has several |
+<!-- >>> layer:web -->
+| `ALLOWED_IP_RANGES` | Who may open the frontend: `203.0.113.4,198.51.100.0/24`. Asked for if missing |
+<!-- <<< layer:web -->
+| `RENEW_MCP_SECRET=1` | Make a new secret for the local Azure MCP server |
+| `REPO` | `<owner>/<name>`, if the `origin` remote is not it |
+
+It is safe to run again, for example after a failure.
+<!-- >>> layer:web -->
+New IP ranges reach the frontend with the next run of the `cd` workflow.
+<!-- <<< layer:web -->
+
+Then merge to `master`, or run the `cd` workflow. `task azure:logout` deletes both
+sign-ins, which are otherwise kept in a Docker volume on your machine.
+
+### Who can do what
+
+| Identity | Signs in with | May |
+|---|---|---|
+| `flst-github` | OpenID Connect, only from this repository's `dev` environment | Deploy container apps and jobs, read the rest of the resource group |
+<!-- >>> layer:db -->
+| `flst-apps` | Attached to the containers that use the database | Read the secrets in the Key Vault |
+<!-- <<< layer:db -->
+| `flst-dev-mcp` | A secret in your `azure-mcp/.env.local`, valid for a year | Read the resource group and its telemetry |
+
+<!-- >>> layer:db -->
+The GitHub identity has no role on the Key Vault. It does choose which image runs with
+the `flst-apps` identity, so whoever can change `master` can still reach the
+database: protect that branch.
+
+<!-- <<< layer:db -->
+### What is stored where
+
+| Where | What |
+|---|---|
+| GitHub | `AZURE_CLIENT_ID` (repository variable; turns deployments on), `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (secrets of the `dev` environment, to keep them out of public logs). None of them is a password |
+<!-- >>> layer:db -->
+| Key Vault | The generated Postgres password, and the connection string made from it. Nobody has to see them |
+<!-- <<< layer:db -->
+<!-- >>> layer:web -->
+| A tag on the Container Apps environment | The allowed IP ranges |
+<!-- <<< layer:web -->
+| `azure-mcp/.env.local` | The MCP server's identity and secret |
+<!-- >>> layer:code -->
+| The apps' `.env.local` files | The Application Insights connection string. Local runs, `task e2e` included, then send telemetry too; empty it to stop that |
+<!-- <<< layer:code -->
+
+Azure pulls the images without signing in, so the GHCR packages must be public. They
+take the visibility of the repository.
+
+## When something fails
+
+`task infra:lint` compiles and lints the Bicep files without signing in to Azure.
+
+If the pipeline cannot sign in to Azure, the error shows the subject that GitHub sent.
+Pass it to `task azure:setup` as `GITHUB_SUBJECT`.
+
+The commands below need the Azure CLI, or the Azure portal's Cloud Shell. Container
+logs reach Log Analytics after a few minutes:
+
+```bash
+az monitor log-analytics query --workspace "$(az monitor log-analytics workspace show --resource-group flst-dev --workspace-name flst-logs --query customerId --output tsv)" --analytics-query "ContainerAppConsoleLogs_CL | order by TimeGenerated desc | take 100 | project TimeGenerated, ContainerName_s, Log_s" --output table
+```
+
+To remove everything, including the data:
+
+```bash
+az group delete --name flst-dev
+```
+<!-- >>> layer:db -->
+
+Azure keeps the deleted Key Vault for 7 days, and its name with it. To run the setup
+again before that, delete it for good first; `az keyvault list-deleted` shows its name:
+
+```bash
+az keyvault purge --name <name>
+```
+<!-- <<< layer:db -->
+
+The app registration `flst-dev-mcp` is outside the resource group. Delete it in
+Entra ID.

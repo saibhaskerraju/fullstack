@@ -7,8 +7,10 @@ improvising.
 
 ## Layers
 <!-- >>> layer:template -->
-This template has three layers. `task init NAME=<name> "LAYERS=db,api,web"`
-keeps only the layers an app needs and records them in `factory.json`.
+This template has three layers. `task init NAME=<name> ABBR=<abbr>
+"LAYERS=db,api,web"` keeps only the layers an app needs and records them in
+`factory.json`. `ABBR`, 4 to 6 letters, starts every name in Azure and is the
+`OTEL_SERVICE_NAMESPACE`.
 <!-- <<< layer:template -->
 
 <!-- >>> layer:db -->
@@ -75,6 +77,15 @@ Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,
   and commit the lockfile. Prefer versions published at least a week ago.
 - Prefer what the template already ships before adding a library.
 
+## Deployment
+`infra/` (Bicep) and `.github/workflows/cd.yml` deploy a development environment to
+Azure Container Apps (`decision/010-azure-container-apps.md`). Run `task infra:lint`
+after changing a Bicep file. A new required setting goes into `infra/` too, or the
+deployed app fails at startup.
+Never run `task azure:setup`: it signs in as a person and creates resources that cost
+money. Ask the user to run it, also after changing `infra/main.bicep`,
+`infra/foundation.bicep` or a module.
+
 ## Not in scope (yet)
 - Authentication and authorisation: none in the template. Do not add any
   unless the spec requires it and a decision record describes it.
@@ -88,8 +99,8 @@ pre-commit only.
 ## Claude Code configuration
 `.claude/settings.json` is committed and holds what the harness enforces rather
 than what an agent is asked to remember: the commit and PR attribution, an
-allowlist for this repo's own commands, a refusal to read or edit any
-`.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
+allowlist for this repo's own commands except `task azure:setup`, a refusal to
+read or edit any `.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
 each file written. That hook formats those files with the same tools pre-commit
 uses, so `task check` does not fail on formatting. Its image versions are pinned
 in both places; bump them together.

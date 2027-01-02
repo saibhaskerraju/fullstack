@@ -104,8 +104,12 @@ runs its commands in its own shell, and everything else runs in Docker.
 ## Starting an app
 
 ```bash
-task init NAME=<app-name> "LAYERS=db,api,web"
+task init NAME=<app-name> ABBR=<abbr> "LAYERS=db,api,web"
 ```
+
+`ABBR` is the project's abbreviation, 4 to 6 lowercase letters. It starts every name
+in Azure (`flst-dev`, `flst-backend`) and every service in App Insights
+(`flst.backend`). Azure cannot rename resources, so choose it well.
 
 Quote `LAYERS=...`: PowerShell would otherwise split it at the commas.
 Then, for an app with an `api` layer, `task contract:update`; and in every
@@ -114,8 +118,8 @@ case commit the result, because `task verify` compares generated files with git.
 Allowed layer sets: `db`, `api`, `db,api`, `web`, `web,api`, `db,api,web`
 (`web,db` is refused: the browser reaches data only through the API).
 `init` removes the folders, compose services, tasks, hooks, CI steps and docs of
-unused layers, renames `fullstack` to the app name, writes `factory.json`
-(name, layers, template commit) and removes itself. If the app has an `api`
+unused layers, renames `fullstack` to the app name and `flst` to its
+abbreviation, writes `factory.json` (name, abbreviation, layers, template commit) and removes itself. If the app has an `api`
 layer, run `task contract:update` afterwards. `azure-mcp/` and the telemetry
 code are always kept.
 <!-- <<< layer:template -->
@@ -165,6 +169,7 @@ Stop with `task down`.
 ├── frontend/                Next.js 16 app (Node 22): app/, components/, lib/, e2e/
 <!-- <<< layer:web -->
 ├── azure-mcp/               Azure MCP server docs, env template, smoke-test script
+├── infra/                   Bicep for Azure Container Apps, setup guide
 ├── decision/                architecture decision records
 ├── compose.yml              the stack (project fullstack-app)
 ├── compose.test.yml         test database and test runners (project fullstack-test)
@@ -198,6 +203,8 @@ Run `task --list`. Every command runs in Docker.
 | `task build-dev` | Rebuild the dev-container, hook and test images (after dependency changes) |
 | `task precommit:install` / `task precommit:run` | Enable / run the git hook |
 | `task mcp:up` / `task mcp:down` / `task mcp:logs` | Azure MCP server |
+| `task infra:lint` | Compile and lint the Bicep files ([infra/README.md](infra/README.md)) |
+| `task azure:setup` / `task azure:logout` | Create the Azure environment and connect GitHub to it, once per app / forget the sign-ins |
 | `task doctor` | Verify host prerequisites |
 
 Running several stacks at once (for example one per factory job): set
@@ -236,10 +243,10 @@ adds a `traceparent` header to every `/api/*` call; the Next.js proxy forwards
 it; FastAPI adopts it. The result for a single `GET /api/health` from the page:
 
 ```
-pageView     fullstack.frontend  Fullstack
-trace        fullstack.frontend  [Frontend] sending GET /api/health
-dependency   fullstack.frontend  GET /api/health                  106 ms
-trace        fullstack.frontend  [Frontend] GET /api/health response received in 111 ms
+pageView     flst.frontend  Fullstack
+trace        flst.frontend  [Frontend] sending GET /api/health
+dependency   flst.frontend  GET /api/health                  106 ms
+trace        flst.frontend  [Frontend] GET /api/health response received in 111 ms
 ```
 
 All rows share one `operation_Id`. Note there is no backend `request` row for
@@ -257,6 +264,13 @@ semantics are in
 Browser privacy extensions commonly block the ingestion endpoint; test from a
 clean profile if frontend rows are missing.
 
+## Deployment
+
+When `ci` passes on `master`, `.github/workflows/cd.yml` pushes the images to
+GHCR, keeps the newest two of each, and deploys them to Azure Container Apps. The
+deployment is skipped until you run `task azure:setup`:
+[`infra/README.md`](infra/README.md).
+
 ## Azure MCP server
 
 `compose.azure-mcp.yml` runs Microsoft's Azure MCP Server as a long-lived HTTP
@@ -269,7 +283,7 @@ service principal. Setup, required RBAC roles and a smoke test are in
 
 - Authentication, authorisation and rate limiting. Do not expose an app built
   from this template publicly until an auth decision is recorded.
-- Deployment.
+- A production environment. `infra/` deploys a development one.
 
 ## Decision records
 
@@ -288,6 +302,7 @@ service principal. Setup, required RBAC roles and a smoke test are in
 <!-- >>> layer:code -->
 - [007: CodeQL for rules that need to understand the code](decision/007-codeql.md)
 <!-- <<< layer:code -->
+- [010: Deployment to Azure Container Apps](decision/010-azure-container-apps.md)
 
 ## Contributing and security
 

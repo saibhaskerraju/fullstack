@@ -1,0 +1,226 @@
+# After `ci` passes on master: build the images, push them to GHCR, keep the
+# newest two of each, and deploy to Azure Container Apps (infra/README.md).
+name: cd
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions: {}
+
+# One at a time, and never stopped halfway through a migration.
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+env:
+  # The commit that ci tested, which may no longer be the newest one.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  images:
+    # `push` only: a fork's pull request can also come from a branch called master.
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image:
+          # >>> layer:db
+          - db
+          # <<< layer:db
+          # >>> layer:api
+          - backend
+          # <<< layer:api
+          # >>> layer:web
+          - frontend
+          # <<< layer:web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Image name (GHCR wants lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/fullstack-${{ matrix.image }}" >> "$GITHUB_ENV"
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.image }}
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.SHA }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+          # Each attestation would be one more version in GHCR, and the prune
+          # job would count it as an image.
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # Its own job, so that a failed cleanup does not hold back a deployment.
+  prune:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          # >>> layer:db
+          - db
+          # <<< layer:db
+          # >>> layer:api
+          - backend
+          # <<< layer:api
+          # >>> layer:web
+          - frontend
+          # <<< layer:web
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Keep the newest two images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/prune-images.sh "$GITHUB_REPOSITORY_OWNER" "fullstack-${{ matrix.image }}" "$SHA" 2
+
+  deploy:
+    needs: images
+    # Skipped until `task azure:setup` has run. A repository variable: an
+    # environment's own variables and secrets are not readable here.
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: flst-dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Name the images
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            # >>> layer:db
+            echo "DB_IMAGE=$registry/fullstack-db:$SHA"
+            # <<< layer:db
+            # >>> layer:api
+            echo "BACKEND_IMAGE=$registry/fullstack-backend:$SHA"
+            # <<< layer:api
+            # >>> layer:web
+            echo "FRONTEND_IMAGE=$registry/fullstack-frontend:$SHA"
+            # <<< layer:web
+          } >> "$GITHUB_ENV"
+
+      # The version in infra/setup/Dockerfile; bump them together.
+      - name: Install Bicep
+        run: az bicep install --version v0.49.2
+
+      # >>> layer:db
+      # No password passes through here: the containers read it from Key Vault.
+      - name: Deploy the migration job
+        run: |
+          az deployment group create --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/migrate.bicep --parameters image="$DB_IMAGE" --output none
+
+      - name: Migrate the database
+        run: |
+          execution=$(az containerapp job start --name flst-migrate \
+            --resource-group "$RESOURCE_GROUP" --query name --output tsv)
+          echo "Started $execution"
+          # A little longer than the job's own 15-minute limit.
+          for _ in $(seq 100); do
+            status=$(az containerapp job execution show --name flst-migrate \
+              --resource-group "$RESOURCE_GROUP" --job-execution-name "$execution" \
+              --query properties.status --output tsv)
+            case $status in
+              Succeeded) exit 0 ;;
+              Failed | Stopped | Degraded) break ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Migration $execution ended as '$status'. The apps were not changed. See infra/README.md for its logs."
+          exit 1
+      # <<< layer:db
+
+      # >>> layer:code
+      - name: Deploy the apps
+        run: |
+          parameters=(
+            # >>> layer:api
+            backendImage="$BACKEND_IMAGE"
+            # <<< layer:api
+            # >>> layer:web
+            frontendImage="$FRONTEND_IMAGE"
+            # <<< layer:web
+          )
+          az deployment group create --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/apps.bicep --parameters "${parameters[@]}" --output none
+
+      # Not a request from here: the runner's address is not allowed. A
+      # revision is ready once its probes pass, and the old one serves until then.
+      - name: Wait for the new revisions
+        run: |
+          apps=(
+            # >>> layer:api
+            flst-backend
+            # <<< layer:api
+            # >>> layer:web
+            flst-frontend
+            # <<< layer:web
+          )
+          for app in "${apps[@]}"; do
+            for _ in $(seq 30); do
+              ready=$(az containerapp show --name "$app" \
+                --resource-group "$RESOURCE_GROUP" --output tsv \
+                --query "properties.latestRevisionName == properties.latestReadyRevisionName")
+              [ "$ready" = "true" ] && break
+              sleep 10
+            done
+            if [ "$ready" != "true" ]; then
+              echo "::error::The new revision of $app is not ready. See infra/README.md for its logs."
+              exit 1
+            fi
+            echo "$app is ready"
+          done
+      # <<< layer:code
+
+      # >>> layer:web
+      - name: Show the address
+        run: |
+          fqdn=$(az containerapp show --name flst-frontend --resource-group "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn --output tsv)
+          echo "Frontend: https://$fqdn" >> "$GITHUB_STEP_SUMMARY"
+      # <<< layer:web

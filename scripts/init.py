@@ -1,12 +1,14 @@
 """Turn the fullstack template into an app with only the layers it needs.
 
-Usage: python scripts/init.py <name> --layers db,api,web [--template-commit SHA]
+Usage: python scripts/init.py <name> --abbr <abbr> --layers db,api,web
+       [--template-commit SHA]
 
 - removes the folders and files of every layer the app does not use;
 - strips ``>>> layer:<name>`` ... ``<<< layer:<name>`` blocks of removed layers
   from every text file and drops the marker lines of kept layers;
-- renames ``fullstack`` to the app name;
-- writes ``factory.json`` recording the name, layers and template commit;
+- renames ``fullstack`` to the app name, and ``flst`` to its abbreviation, which
+  starts every name in Azure and App Insights;
+- writes ``factory.json`` recording the name, abbreviation, layers and template commit;
 - removes itself (the ``template`` layer is always removed).
 
 Standard library only, so it runs in a plain python:3.12 container.
@@ -21,13 +23,18 @@ from pathlib import Path
 
 LAYERS = ("db", "api", "web")
 TEMPLATE_NAME = "fullstack"
+TEMPLATE_ABBREVIATION = "flst"
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,38}[a-z0-9]$")
+ABBREVIATION_PATTERN = re.compile(r"^[a-z]{4,6}$")
 MARKER = re.compile(r"(>>>|<<<) layer:([a-z]+)")
 SKIPPED_DIRS = {".git", "node_modules", ".venv", ".next", "__pycache__"}
 
 LAYER_PATHS = {
     "db": [
         "db",
+        "infra/modules/postgres.bicep",
+        "infra/modules/vault.bicep",
+        "infra/migrate.bicep",
         "backend/app/db.py",
         "backend/app/query_tracing.py",
         "backend/app/routers/database_health.py",
@@ -63,6 +70,7 @@ LAYER_PATHS = {
         ".devcontainer",
         "codeql",
         "compose.codeql.yml",
+        "infra/apps.bicep",
         "decision/007-codeql.md",
         "decision/008-test-tiers.md",
     ],
@@ -119,6 +127,13 @@ def validate_name(name: str) -> str:
     return name
 
 
+def validate_abbreviation(abbreviation: str) -> str:
+    """Return the abbreviation if it is short enough for every Azure name."""
+    if not ABBREVIATION_PATTERN.match(abbreviation):
+        raise InitError("the abbreviation must be 4 to 6 lowercase letters")
+    return abbreviation
+
+
 def text_files(root: Path) -> list[Path]:
     """Every UTF-8 text file in the repo, outside generated and VCS folders."""
     files = []
@@ -154,8 +169,9 @@ def strip_layers(text: str, removed: set[str]) -> str:
     return "".join(kept_lines)
 
 
-def rename(text: str, name: str) -> str:
+def rename(text: str, name: str, abbreviation: str) -> str:
     """Replace the template name, keeping a capitalised variant capitalised."""
+    text = text.replace(TEMPLATE_ABBREVIATION, abbreviation)
     title = name.replace("-", " ").title()
     return text.replace(TEMPLATE_NAME, name).replace(TEMPLATE_NAME.capitalize(), title)
 
@@ -179,10 +195,13 @@ def write_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def write_manifest(root: Path, name: str, layers: set[str], commit: str) -> None:
+def write_manifest(
+    root: Path, name: str, abbreviation: str, layers: set[str], commit: str
+) -> None:
     """Record what the app was built from in factory.json."""
     manifest = {
         "name": name,
+        "abbreviation": abbreviation,
         "layers": [layer for layer in LAYERS if layer in layers],
         "template": {"name": TEMPLATE_NAME, "commit": commit},
         "specs": [],
@@ -195,7 +214,9 @@ def end_with_one_newline(text: str) -> str:
     return text.rstrip("\n") + "\n" if text.strip() else text
 
 
-def init(root: Path, name: str, layers: set[str], commit: str) -> None:
+def init(
+    root: Path, name: str, abbreviation: str, layers: set[str], commit: str
+) -> None:
     """Apply the whole transformation to the repo at root."""
     if (root / "factory.json").exists():
         raise InitError("factory.json exists: this repo was already initialised")
@@ -205,11 +226,11 @@ def init(root: Path, name: str, layers: set[str], commit: str) -> None:
     remove_paths(root, removed)
     for path in text_files(root):
         original = path.read_text(encoding="utf-8")
-        updated = rename(strip_layers(original, removed), name)
+        updated = rename(strip_layers(original, removed), name, abbreviation)
         if updated != original:
             updated = end_with_one_newline(updated)
             write_text(path, updated)
-    write_manifest(root, name, layers, commit)
+    write_manifest(root, name, abbreviation, layers, commit)
 
 
 def next_steps(layers: set[str]) -> list[str]:
@@ -222,13 +243,16 @@ def main(argv: list[str]) -> int:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("name")
+    parser.add_argument("--abbr", required=True, help="4 to 6 lowercase letters")
     parser.add_argument("--layers", required=True, help="comma list of db,api,web")
     parser.add_argument("--template-commit", default="unknown")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     args = parser.parse_args(argv)
     try:
         layers = parse_layers(args.layers)
-        init(args.root, validate_name(args.name), layers, args.template_commit)
+        name = validate_name(args.name)
+        abbreviation = validate_abbreviation(args.abbr)
+        init(args.root, name, abbreviation, layers, args.template_commit)
     except InitError as error:
         print(f"init: {error}", file=sys.stderr)
         return 2
