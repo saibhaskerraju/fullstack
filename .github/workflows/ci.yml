@@ -29,6 +29,9 @@ jobs:
       - name: Check the Bicep files
         run: task infra:lint
 
+      - name: Test the Azure setup script
+        run: uvx pytest -q infra/setup/test_setup.py
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 45

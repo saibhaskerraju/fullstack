@@ -80,6 +80,9 @@ Never skip, delete or weaken a test, and never add `# noqa`, `# type: ignore`,
 Azure Container Apps (`decision/010-azure-container-apps.md`). Run `task infra:lint`
 after changing a Bicep file. A new required setting goes into `infra/` too, or the
 deployed app fails at startup.
+Never run `task azure:setup`: it signs in as a person and creates resources that cost
+money. Ask the user to run it, also after changing `infra/main.bicep`,
+`infra/foundation.bicep` or a module.
 
 ## Not in scope (yet)
 - Authentication and authorisation: none in the template. Do not add any

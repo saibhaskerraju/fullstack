@@ -15,8 +15,8 @@ vars:
   # >>> layer:code
   CODEQL: docker compose -f compose.codeql.yml
   # <<< layer:code
-  AZURE_CLI_VERSION: 2.93.0
-  BICEP_VERSION: v0.49.2
+  AZURE_TOOLS: fullstack-azure-tools
+  AZURE_SIGN_INS: fullstack-azure-sign-ins
 
 tasks:
   help:
@@ -301,18 +301,58 @@ tasks:
   # ---------------------------------------------------------------------------
   # Azure infrastructure (infra/) - see infra/README.md
   # ---------------------------------------------------------------------------
-  infra:lint:
-    desc: Compile and lint the Bicep files (no Azure sign-in; not part of verify)
+  _azure-tools:
+    internal: true
     deps: [_docker]
     cmds:
-      # The parameter files read the environment, so each value needs a stand-in.
+      - docker build --quiet --tag {{.AZURE_TOOLS}} infra/setup
+
+  infra:lint:
+    desc: Compile and lint the Bicep files (no Azure sign-in; not part of verify)
+    deps: [_azure-tools]
+    cmds:
+      # The parameter file reads the environment, so each value needs a stand-in.
       - >-
-        docker run --rm --volume "{{.ROOT_DIR}}/infra:/infra:ro" --workdir /infra
-        --env DB_IMAGE=x --env BACKEND_IMAGE=x --env FRONTEND_IMAGE=x
-        --env POSTGRES_PASSWORD=not-a-real-one
-        mcr.microsoft.com/azure-cli:{{.AZURE_CLI_VERSION}} sh -ec
-        'az bicep install --version {{.BICEP_VERSION}};
-        for file in *.bicep *.bicepparam; do echo "$file"; az bicep lint --file "$file"; done'
+        docker run --rm
+        --mount "type=bind,source={{toSlash .ROOT_DIR}}/infra,target=/infra,readonly"
+        --env LOCATION=x --env GITHUB_SUBJECT=x {{.AZURE_TOOLS}} sh -ec
+        'for file in *.bicep *.bicepparam; do echo "$file"; bicep lint "$file"; done'
+
+  azure:setup:
+    desc: "Create the Azure environment and connect GitHub to it; a person runs this, once per app"
+    deps: [_azure-tools]
+    interactive: true
+    vars:
+      REPO: '{{.REPO | default "$(git remote get-url origin)"}}'
+      # As for `init`: the .env.local files keep their owner.
+      USER_FLAG: '{{if ne OS "windows"}}--user "$(id -u):$(id -g)"{{end}}'
+      # >>> layer:api
+      BACKEND_FILE: '--mount "type=bind,source={{toSlash .ROOT_DIR}}/backend/.env.local,target=/env/backend"'
+      # <<< layer:api
+      # >>> layer:web
+      FRONTEND_FILE: '--mount "type=bind,source={{toSlash .ROOT_DIR}}/frontend/.env.local,target=/env/frontend"'
+      # <<< layer:web
+    cmds:
+      - task: env:local
+      - test -f azure-mcp/.env.local || cp azure-mcp/.env azure-mcp/.env.local
+      - >-
+        docker run --rm --interactive --tty {{.USER_FLAG}}
+        --mount "type=volume,source={{.AZURE_SIGN_INS}},target=/auth"
+        --mount "type=bind,source={{toSlash .ROOT_DIR}}/infra,target=/infra,readonly"
+        --mount "type=bind,source={{toSlash .ROOT_DIR}}/azure-mcp/.env.local,target=/env/azure-mcp"
+        {{.BACKEND_FILE}} {{.FRONTEND_FILE}}
+        --env "REPO={{.REPO}}" --env "LOCATION={{.LOCATION}}"
+        --env "TENANT={{.TENANT}}" --env "SUBSCRIPTION={{.SUBSCRIPTION}}"
+        --env "ALLOWED_IP_RANGES={{.ALLOWED_IP_RANGES}}"
+        --env "GITHUB_SUBJECT={{.GITHUB_SUBJECT}}"
+        --env "RENEW_MCP_SECRET={{.RENEW_MCP_SECRET}}"
+        {{.AZURE_TOOLS}}
+
+  azure:logout:
+    desc: Forget the Azure and GitHub sign-ins that azure:setup keeps in a Docker volume
+    deps: [_docker]
+    cmds:
+      - docker volume rm --force {{.AZURE_SIGN_INS}}
 
   # ---------------------------------------------------------------------------
   # Azure MCP server (compose.azure-mcp.yml) - see azure-mcp/README.md
@@ -322,7 +362,7 @@ tasks:
     deps: [_docker]
     preconditions:
       - sh: test -f azure-mcp/.env.local
-        msg: "azure-mcp/.env.local is missing. Copy azure-mcp/.env and fill in the service principal."
+        msg: "azure-mcp/.env.local is missing. Run `task azure:setup`, or copy azure-mcp/.env and fill it in."
     cmds:
       - docker compose -f compose.azure-mcp.yml up -d
 

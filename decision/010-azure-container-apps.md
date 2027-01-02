@@ -29,7 +29,20 @@ runs the same images as `compose.yml`, with no second way to configure them.
 <!-- <<< layer:db -->
 - **GHCR** holds the images, and only the newest two of each. They are tagged
   with the commit, never `latest`.
-- GitHub signs in to Azure with OpenID Connect; no Azure password is stored.
+- **Two parts, two identities.** A person runs `task azure:setup`, which creates what
+  lasts: network, telemetry, identities and roles, and the database. The pipeline only
+  deploys containers, so a merge cannot change the network or the data.
+- GitHub signs in to Azure with OpenID Connect, as a managed identity that may deploy
+  container apps and jobs. GitHub stores three ids and no password.
+<!-- >>> layer:db -->
+- The setup generates the database password and keeps it in **Key Vault**. Containers
+  get a reference to it, and read it with a managed identity of their own. That
+  identity exists before the apps do, so the first start already has access; a
+  system-assigned one would not.
+<!-- <<< layer:db -->
+- The local Azure MCP server has its own read-only app registration. It needs a secret
+  on a laptop and its port has no sign-in, so it must not share the identity that can
+  deploy.
 - `cd` starts after `ci` passes. `task infra:lint` runs in CI, outside
   `task verify`, whose content does not change.
 
@@ -42,5 +55,9 @@ runs the same images as `compose.yml`, with no second way to configure them.
   (`infra/README.md`).
 - Migrations run while the old revision still serves, so they must work with the
   code already deployed. `db/CLAUDE.md` already asks for this.
+- A change to the network, the database or the roles needs `task azure:setup` again,
+  by someone with the Owner role.
+- The images must be public. A private repository needs a registry sign-in, which this
+  does not have.
 - Production needs its own decision: sign-in, high availability, a database user
   with fewer rights, and replicas that do not scale to zero.

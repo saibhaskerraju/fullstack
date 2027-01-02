@@ -39,7 +39,7 @@ repos:
         name: hadolint (Dockerfiles)
         language: docker_image
         entry: hadolint/hadolint:v2.12.0 hadolint --ignore DL3008
-        files: ^(backend|frontend|db|codeql)/Dockerfile$
+        files: ^(backend|frontend|db|codeql|infra/setup)/Dockerfile$
 
       # >>> layer:db
       # Formats first, so squawk's line numbers are the final ones.

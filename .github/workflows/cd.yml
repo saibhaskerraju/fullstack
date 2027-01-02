@@ -107,8 +107,8 @@ jobs:
 
   deploy:
     needs: images
-    # Skipped until Azure is set up (infra/README.md). Repository variables:
-    # an environment's own variables are not readable here.
+    # Skipped until `task azure:setup` has run. A repository variable: an
+    # environment's own variables and secrets are not readable here.
     if: vars.AZURE_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -117,8 +117,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      GHCR_USERNAME: ${{ github.repository_owner }}
+      RESOURCE_GROUP: fullstack-dev
     steps:
       - uses: actions/checkout@v7
         with:
@@ -127,8 +126,8 @@ jobs:
       - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Name the images
         run: |
@@ -145,19 +144,17 @@ jobs:
             # <<< layer:web
           } >> "$GITHUB_ENV"
 
-      # The version `task infra:lint` checks with; bump them together.
+      # The version in infra/setup/Dockerfile; bump them together.
       - name: Install Bicep
         run: az bicep install --version v0.49.2
 
-      - name: Deploy the platform
-        env:
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+      # >>> layer:db
+      # No password passes through here: the containers read it from Key Vault.
+      - name: Deploy the migration job
         run: |
           az deployment group create --resource-group "$RESOURCE_GROUP" \
-            --parameters infra/main.bicepparam --output none
+            --template-file infra/migrate.bicep --parameters image="$DB_IMAGE" --output none
 
-      # >>> layer:db
       - name: Migrate the database
         run: |
           execution=$(az containerapp job start --name db-migrate \
@@ -180,18 +177,19 @@ jobs:
 
       # >>> layer:code
       - name: Deploy the apps
-        env:
-          # >>> layer:db
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          # <<< layer:db
-          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
-          APPLICATIONINSIGHTS_CONNECTION_STRING: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
-          ALLOWED_IP_RANGES: ${{ vars.ALLOWED_IP_RANGES }}
         run: |
+          parameters=(
+            # >>> layer:api
+            backendImage="$BACKEND_IMAGE"
+            # <<< layer:api
+            # >>> layer:web
+            frontendImage="$FRONTEND_IMAGE"
+            # <<< layer:web
+          )
           az deployment group create --resource-group "$RESOURCE_GROUP" \
-            --parameters infra/apps.bicepparam --output none
+            --template-file infra/apps.bicep --parameters "${parameters[@]}" --output none
 
-      # Not a request from here: the runner is not in ALLOWED_IP_RANGES. A
+      # Not a request from here: the runner's address is not allowed. A
       # revision is ready once its probes pass, and the old one serves until then.
       - name: Wait for the new revisions
         run: |

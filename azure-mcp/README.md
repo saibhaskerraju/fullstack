@@ -5,6 +5,9 @@ so any MCP-capable editor can query Azure resources. See `../compose.azure-mcp.y
 
 ## 1. Service principal
 
+`task azure:setup` does steps 1 and 2 for the app's own resource group
+([infra/README.md](../infra/README.md)). By hand, or for a whole subscription:
+
 Create an app registration + client secret in Entra ID, then copy
 `.env` to `.env.local` and fill in tenant, client ID and secret.
 

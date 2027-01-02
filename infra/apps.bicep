@@ -1,4 +1,4 @@
-// The apps, deployed after the migrations. Needs main.bicep's resources.
+// The apps, deployed by the pipeline after the migrations.
 
 @description('The value main.bicep was deployed with.')
 @minLength(3)
@@ -12,34 +12,19 @@ param backendImage string
 // <<< layer:api
 // >>> layer:web
 param frontendImage string
-
-@description('IPv4 CIDR ranges that may open the frontend. Empty: nobody outside the environment can.')
-param allowedIpRanges string[] = []
 // <<< layer:web
-
-// >>> layer:db
-@secure()
-param postgresPassword string
-// <<< layer:db
-
-@description('Only needed while the GHCR packages are private.')
-param registryUsername string = ''
-
-@description('Token with read:packages. Empty: pull without signing in.')
-@secure()
-param registryPassword string = ''
-
-@description('Optional: telemetry stays off while this is empty.')
-param appInsightsConnectionString string = ''
 
 @description('Which environment telemetry says it comes from.')
 param envMode string = 'dev'
 
-var privateRegistry = !empty(registryPassword)
-var registrySecrets = privateRegistry ? [{ name: 'registry-password', value: registryPassword }] : []
-var registries = privateRegistry
-  ? [{ server: 'ghcr.io', username: registryUsername, passwordSecretRef: 'registry-password' }]
-  : []
+resource environment 'Microsoft.App/managedEnvironments@2025-07-01' existing = {
+  name: '${prefix}-env'
+}
+
+resource insights 'Microsoft.Insights/components@2020-02-02' existing = {
+  name: '${prefix}-insights'
+}
+
 // Nothing runs, or costs, while nobody uses it. One replica at most: a backend
 // replica opens up to 15 connections, and a B1ms server accepts 35.
 var scale = { minReplicas: 0, maxReplicas: 1 }
@@ -47,24 +32,30 @@ var resources = { cpu: json('0.25'), memory: '0.5Gi' }
 var commonEnv = [
   { name: 'ENV_MODE', value: envMode }
   { name: 'LOG_LEVEL', value: 'INFO' }
-  { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
+  { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
   { name: 'OTEL_SERVICE_NAMESPACE', value: 'fullstack' }
 ]
 
-resource environment 'Microsoft.App/managedEnvironments@2025-07-01' existing = {
-  name: '${prefix}-env'
+// >>> layer:api
+// >>> layer:db
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = {
+  name: '${prefix}-apps'
 }
 
-// >>> layer:db
-resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' existing = {
-  name: '${prefix}-pg-${uniqueString(resourceGroup().id)}'
-}
+var vaultUrl = 'https://kv-${uniqueString(resourceGroup().id)}${az.environment().suffixes.keyvaultDns}'
 // <<< layer:db
 
-// >>> layer:api
 resource backend 'Microsoft.App/containerApps@2025-07-01' = {
   name: 'backend'
   location: location
+  // >>> layer:db
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${identity.id}': {}
+    }
+  }
+  // <<< layer:db
   properties: {
     environmentId: environment.id
     workloadProfileName: 'Consumption'
@@ -75,19 +66,16 @@ resource backend 'Microsoft.App/containerApps@2025-07-01' = {
         external: false
         targetPort: 8000
       }
-      registries: registries
-      secrets: concat(
-        registrySecrets,
-        // >>> layer:db
-        [
-          {
-            name: 'database-url'
-            value: 'postgresql+psycopg://appadmin:${uriComponent(postgresPassword)}@${postgres.properties.fullyQualifiedDomainName}:5432/app?sslmode=require'
-          }
-        ],
-        // <<< layer:db
-        []
-      )
+      // >>> layer:db
+      // A reference: Container Apps fetches the value, this deployment never has it.
+      secrets: [
+        {
+          name: 'database-url'
+          keyVaultUrl: '${vaultUrl}/secrets/database-url'
+          identity: identity.id
+        }
+      ]
+      // <<< layer:db
     }
     template: {
       containers: [
@@ -95,17 +83,14 @@ resource backend 'Microsoft.App/containerApps@2025-07-01' = {
           name: 'backend'
           image: backendImage
           resources: resources
-          env: concat(
-            commonEnv,
+          env: concat(commonEnv, [
             // >>> layer:db
-            [{ name: 'DATABASE_URL', secretRef: 'database-url' }],
+            { name: 'DATABASE_URL', secretRef: 'database-url' }
             // <<< layer:db
-            [
-              { name: 'HOST', value: '0.0.0.0' }
-              { name: 'PORT', value: '8000' }
-              { name: 'OTEL_SERVICE_NAME', value: 'backend' }
-            ]
-          )
+            { name: 'HOST', value: '0.0.0.0' }
+            { name: 'PORT', value: '8000' }
+            { name: 'OTEL_SERVICE_NAME', value: 'backend' }
+          ])
           probes: [
             {
               type: 'Liveness'
@@ -128,6 +113,12 @@ resource backend 'Microsoft.App/containerApps@2025-07-01' = {
 // <<< layer:api
 
 // >>> layer:web
+// Written by `task azure:setup`, comma-separated. Missing or empty: nobody.
+var allowedIpRanges = filter(
+  split(environment.?tags[?'allowed-ip-ranges'] ?? '', ','),
+  range => !empty(range)
+)
+
 resource frontend 'Microsoft.App/containerApps@2025-07-01' = {
   name: 'frontend'
   location: location
@@ -140,16 +131,13 @@ resource frontend 'Microsoft.App/containerApps@2025-07-01' = {
         // The app has no sign-in, so it is public only to the listed ranges.
         external: !empty(allowedIpRanges)
         targetPort: 3000
-        ipSecurityRestrictions: [
-          for (range, i) in allowedIpRanges: {
-            name: 'allow-${i}'
-            action: 'Allow'
-            ipAddressRange: range
-          }
-        ]
+        // map() and not a `for` loop, whose length must be known in advance.
+        ipSecurityRestrictions: map(allowedIpRanges, (range, i) => {
+          name: 'allow-${i}'
+          action: 'Allow'
+          ipAddressRange: range
+        })
       }
-      registries: registries
-      secrets: registrySecrets
     }
     template: {
       containers: [

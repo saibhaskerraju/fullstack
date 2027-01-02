@@ -200,6 +200,7 @@ Run `task --list`. Every command runs in Docker.
 | `task precommit:install` / `task precommit:run` | Enable / run the git hook |
 | `task mcp:up` / `task mcp:down` / `task mcp:logs` | Azure MCP server |
 | `task infra:lint` | Compile and lint the Bicep files ([infra/README.md](infra/README.md)) |
+| `task azure:setup` / `task azure:logout` | Create the Azure environment and connect GitHub to it, once per app / forget the sign-ins |
 | `task doctor` | Verify host prerequisites |
 
 Running several stacks at once (for example one per factory job): set
@@ -263,7 +264,8 @@ clean profile if frontend rows are missing.
 
 When `ci` passes on `master`, `.github/workflows/cd.yml` pushes the images to
 GHCR, keeps the newest two of each, and deploys them to Azure Container Apps. The
-deployment is skipped until Azure is set up: [`infra/README.md`](infra/README.md).
+deployment is skipped until you run `task azure:setup`:
+[`infra/README.md`](infra/README.md).
 
 ## Azure MCP server
 

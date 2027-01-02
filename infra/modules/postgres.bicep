@@ -7,6 +7,7 @@ param databaseName string
 param administratorLogin string
 @secure()
 param administratorPassword string
+param vaultName string
 param subnetId string
 param privateDnsZoneId string
 
@@ -49,4 +50,14 @@ resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
   }
 }
 
-output host string = server.properties.fullyQualifiedDomainName
+resource vault 'Microsoft.KeyVault/vaults@2024-11-01' existing = {
+  name: vaultName
+
+  // What the backend reads. Only the vault holds it: no output, no GitHub secret.
+  resource databaseUrl 'secrets' = {
+    name: 'database-url'
+    properties: {
+      value: 'postgresql+psycopg://${administratorLogin}:${uriComponent(administratorPassword)}@${server.properties.fullyQualifiedDomainName}:5432/${databaseName}?sslmode=require'
+    }
+  }
+}

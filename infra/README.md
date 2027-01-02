@@ -9,7 +9,7 @@ internet ── allowed IP ranges only ──┐
  virtual network 10.0.0.0/24
    apps 10.0.0.0/26         Container Apps environment
 <!-- >>> layer:web -->
-                              frontend   public to ALLOWED_IP_RANGES
+                              frontend   public to the allowed IP ranges
 <!-- <<< layer:web -->
 <!-- >>> layer:api -->
                               backend    inside the environment only
@@ -20,13 +20,20 @@ internet ── allowed IP ranges only ──┐
 <!-- <<< layer:db -->
 ```
 
-| File | Deploys |
-|---|---|
-| `main.bicep` | The platform: network, Container Apps environment, Log Analytics, and the database and its migration job if the app has one |
+| File | Deploys | Run by |
+|---|---|---|
+| `foundation.bicep` | Resource group, identities and roles, and the Key Vault if there is a database | You: `task azure:setup` |
+| `main.bicep` | Application Insights, Log Analytics, network, Container Apps environment, and Postgres if the app has a database | You: `task azure:setup` |
+<!-- >>> layer:db -->
+| `migrate.bicep` | The Flyway job | Pipeline |
+<!-- <<< layer:db -->
 <!-- >>> layer:code -->
-| `apps.bicep` | The container apps, after the migrations |
+| `apps.bicep` | The container apps, after the migrations | Pipeline |
 <!-- <<< layer:code -->
-| `*.bicepparam` | Read every value from the environment |
+
+**The pipeline deploys containers and nothing else.** After changing
+`foundation.bicep`, `main.bicep` or a module, run `task azure:setup` again: merging
+alone does not apply the change.
 
 Apps have 0.25 CPU and 0.5 GiB each and scale to zero, so the first request after
 a quiet period is slow.
@@ -41,8 +48,8 @@ backups. It runs, and costs, all the time.
 
 1. Build each image and push it to GHCR, tagged with the commit.
 2. Delete all but the newest two images of each package.
-3. Deploy `main.bicep`, run the migrations if there are any, deploy the apps, and
-   wait until the new revisions are ready. Skipped until the setup below is done.
+3. Run the migrations if there are any, deploy the apps, and wait until the new
+   revisions are ready. Skipped until the setup below is done.
 
 **Two images is a short history.** Container Apps pulls an image again each time a
 container starts. After two deployments in a row fail, the image that is still
@@ -51,70 +58,83 @@ zero. Fix the deployment before pushing more commits.
 
 ## Setup (once)
 
-Needs the Azure CLI and the Owner role on the subscription.
+A person runs this, not an agent: it signs in as you, and it creates resources that
+cost money. You need:
 
-1. Create the resource group and register the services:
+- the Owner role on the subscription
+- the right to create app registrations in Entra ID, for the last step only
+- admin rights on the GitHub repository
 
-   ```bash
-   az group create --name fullstack-dev --location westeurope
-   ```
+```bash
+task azure:setup
+```
 
-   ```bash
-   for p in Microsoft.App Microsoft.DBforPostgreSQL Microsoft.Network Microsoft.OperationalInsights; do az provider register --namespace $p --wait; done
-   ```
+It runs `az` and `gh` in a container. Each one shows a code to enter in your browser.
+It then shows the subscription, resource group and repository, and changes nothing
+until you type `yes`. Options go after the task's name, e.g. `LOCATION=northeurope`:
 
-2. Create an identity for GitHub, allowed to change that resource group only:
-
-   ```bash
-   APP_ID=$(az ad app create --display-name fullstack-github --query appId --output tsv)
-   ```
-
-   ```bash
-   az ad sp create --id "$APP_ID"
-   ```
-
-   ```bash
-   az role assignment create --assignee "$APP_ID" --role Contributor --scope "$(az group show --name fullstack-dev --query id --output tsv)"
-   ```
-
-3. Trust the `dev` environment of this repository. GitHub puts numeric ids in the
-   subject for repositories created since 15 July 2026; `gh` looks them up:
-
-   ```bash
-   SUBJECT=$(gh api 'repos/{owner}/{repo}' --jq '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id):environment:dev"')
-   ```
-
-   ```bash
-   az ad app federated-credential create --id "$APP_ID" --parameters "{\"name\":\"github-dev\",\"issuer\":\"https://token.actions.githubusercontent.com\",\"subject\":\"$SUBJECT\",\"audiences\":[\"api://AzureADTokenExchange\"]}"
-   ```
-
-   An older repository uses `repo:<owner>/<repo>:environment:dev`. If the sign-in
-   fails, the error shows the subject that GitHub sent.
-
-4. In GitHub, create an environment called `dev`, limit it to `master`, and add:
-
-| Name | Kind | Value |
-|---|---|---|
-| `AZURE_CLIENT_ID` | **repository** variable | `$APP_ID`. Setting it turns deployments on, so add it last |
-| `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | variable | From `az account show` |
-| `AZURE_RESOURCE_GROUP` | variable | `fullstack-dev` |
+| Option | Meaning |
+|---|---|
+| `LOCATION` | Azure region, `westeurope` by default. Only counts the first time |
+| `SUBSCRIPTION`, `TENANT` | Which ones, if your account has several |
 <!-- >>> layer:web -->
-| `ALLOWED_IP_RANGES` | variable | Who may open the frontend: `203.0.113.4/32,198.51.100.0/24`. Empty: nobody |
+| `ALLOWED_IP_RANGES` | Who may open the frontend: `203.0.113.4,198.51.100.0/24`. Asked for if missing |
 <!-- <<< layer:web -->
-<!-- >>> layer:db -->
-| `POSTGRES_PASSWORD` | secret | 12 to 128 characters, with three of: lower case, upper case, digits, symbols |
-<!-- <<< layer:db -->
-| `GHCR_READ_TOKEN` | secret, optional | Only for private packages: a classic token with `read:packages`, from the repository's owner |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | secret, optional | Turns telemetry on |
+| `RENEW_MCP_SECRET=1` | Make a new secret for the local Azure MCP server |
+| `REPO` | `<owner>/<name>`, if the `origin` remote is not it |
 
-5. Run the `cd` workflow. Packages take the visibility of the repository. If Azure
-   cannot pull an image, check that first.
+It is safe to run again, for example after a failure.
+<!-- >>> layer:web -->
+New IP ranges reach the frontend with the next run of the `cd` workflow.
+<!-- <<< layer:web -->
+
+Then merge to `master`, or run the `cd` workflow. `task azure:logout` deletes both
+sign-ins, which are otherwise kept in a Docker volume on your machine.
+
+### Who can do what
+
+| Identity | Signs in with | May |
+|---|---|---|
+| `fullstack-github` | OpenID Connect, only from this repository's `dev` environment | Deploy container apps and jobs, read the rest of the resource group |
+<!-- >>> layer:db -->
+| `fullstack-apps` | Attached to the containers that use the database | Read the secrets in the Key Vault |
+<!-- <<< layer:db -->
+| `fullstack-dev-mcp` | A secret in your `azure-mcp/.env.local`, valid for a year | Read the resource group and its telemetry |
+
+<!-- >>> layer:db -->
+The GitHub identity has no role on the Key Vault. It does choose which image runs with
+the `fullstack-apps` identity, so whoever can change `master` can still reach the
+database: protect that branch.
+
+<!-- <<< layer:db -->
+### What is stored where
+
+| Where | What |
+|---|---|
+| GitHub | `AZURE_CLIENT_ID` (repository variable; turns deployments on), `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (secrets of the `dev` environment, to keep them out of public logs). None of them is a password |
+<!-- >>> layer:db -->
+| Key Vault | The generated Postgres password, and the connection string made from it. Nobody has to see them |
+<!-- <<< layer:db -->
+<!-- >>> layer:web -->
+| A tag on the Container Apps environment | The allowed IP ranges |
+<!-- <<< layer:web -->
+| `azure-mcp/.env.local` | The MCP server's identity and secret |
+<!-- >>> layer:code -->
+| The apps' `.env.local` files | The Application Insights connection string. Local runs, `task e2e` included, then send telemetry too; empty it to stop that |
+<!-- <<< layer:code -->
+
+Azure pulls the images without signing in, so the GHCR packages must be public. They
+take the visibility of the repository.
 
 ## When something fails
 
 `task infra:lint` compiles and lints the Bicep files without signing in to Azure.
 
-Container logs reach Log Analytics after a few minutes:
+If the pipeline cannot sign in to Azure, the error shows the subject that GitHub sent.
+Pass it to `task azure:setup` as `GITHUB_SUBJECT`.
+
+The commands below need the Azure CLI, or the Azure portal's Cloud Shell. Container
+logs reach Log Analytics after a few minutes:
 
 ```bash
 az monitor log-analytics query --workspace "$(az monitor log-analytics workspace show --resource-group fullstack-dev --workspace-name fullstack-logs --query customerId --output tsv)" --analytics-query "ContainerAppConsoleLogs_CL | order by TimeGenerated desc | take 100 | project TimeGenerated, ContainerName_s, Log_s" --output table
@@ -125,3 +145,15 @@ To remove everything, including the data:
 ```bash
 az group delete --name fullstack-dev
 ```
+<!-- >>> layer:db -->
+
+Azure keeps the deleted Key Vault for 7 days, and its name with it. To run the setup
+again before that, delete it for good first; `az keyvault list-deleted` shows its name:
+
+```bash
+az keyvault purge --name <name>
+```
+<!-- <<< layer:db -->
+
+The app registration `fullstack-dev-mcp` is outside the resource group. Delete it in
+Entra ID.
