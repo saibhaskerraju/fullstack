@@ -225,10 +225,10 @@ def sign_in_to_both() -> dict:
     if not succeeds("az", "account", "get-access-token"):
         say("Sign in to Azure")
         tenant = os.environ.get("TENANT")
+        print("    Open the long link below in a browser on this computer.")
+        # Not a device code: Entra's security defaults block those.
         sign_in(
-            "az",
-            "login",
-            "--use-device-code",
+            *("python3", str(INFRA / "setup" / "az_login.py")),
             *(("--tenant", tenant) if tenant else ()),
         )
     if subscription := os.environ.get("SUBSCRIPTION"):

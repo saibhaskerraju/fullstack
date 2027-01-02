@@ -73,7 +73,10 @@ cost money. You need:
 task azure:setup
 ```
 
-It runs `az` and `gh` in a container. Each one shows a code to enter in your browser.
+It runs `az` and `gh` in a container. For Azure, open the link it prints in a browser
+on the same computer; port 8400 must be free, because the answer comes back there. For
+GitHub, enter the code it shows. If Azure finds no subscription, pass your directory:
+`task azure:setup TENANT=<tenant id>`.
 It then shows the subscription, resource group and repository, and changes nothing
 until you type `yes`. It stops if `flst-dev` belongs to another project. Options go after the task's name, e.g. `LOCATION=northeurope`:
 

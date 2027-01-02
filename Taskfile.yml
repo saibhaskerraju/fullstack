@@ -337,6 +337,7 @@ tasks:
       - test -f azure-mcp/.env.local || cp azure-mcp/.env azure-mcp/.env.local
       - >-
         docker run --rm --interactive --tty {{.USER_FLAG}}
+        --publish 127.0.0.1:8400:8400
         --mount "type=volume,source={{.AZURE_SIGN_INS}},target=/auth"
         --mount "type=bind,source={{toSlash .ROOT_DIR}}/infra,target=/infra,readonly"
         --mount "type=bind,source={{toSlash .ROOT_DIR}}/azure-mcp/.env.local,target=/env/azure-mcp"
