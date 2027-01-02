@@ -33,6 +33,8 @@ Read `decision/005-api-conventions.md` and, if the app has a database,
   call `create_all`.
 - Raise `NotFoundError`/`ConflictError` (or a new `AppError` subclass with a
   status) instead of `HTTPException`.
+- Request models set `model_config = ConfigDict(extra="forbid")`, so an unknown field
+  answers 422 instead of being dropped.
 - Lists return `Page[<Thing>Read]` and take `params: PageQuery`.
 - Outbound HTTP uses `httpx.AsyncClient`. Only `app/settings.py` reads the
   environment. `task codeql` checks both.

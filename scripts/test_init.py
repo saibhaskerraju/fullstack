@@ -60,6 +60,17 @@ def test_init_names_the_services_after_the_abbreviation(repo: Path) -> None:
     assert 'PREFIX = "myap"' in (repo / "infra/setup/setup.py").read_text()
 
 
+@pytest.mark.parametrize("layers", ["db,api,web", "api"])
+def test_init_renames_the_folders_named_after_the_template(
+    repo: Path, layers: str
+) -> None:
+    init.main(["my-app", "--abbr", "myap", "--layers", layers, "--root", str(repo)])
+
+    assert "./bruno/my-app:/bruno" in (repo / "compose.test.yml").read_text()
+    assert (repo / "bruno/my-app/health.yml").is_file()
+    assert list(repo.rglob("fullstack")) == []
+
+
 def test_strip_layers_removes_blocks_of_removed_layers_only() -> None:
     text = "a\n# >>> layer:db\nb\n# <<< layer:db\n# >>> layer:api\nc\n# <<< layer:api\n"
 

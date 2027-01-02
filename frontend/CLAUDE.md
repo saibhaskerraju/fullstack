@@ -25,9 +25,13 @@ Read `decision/003-client-side-rendering.md` and
 - Functions and components stay under 10 branches and 80 lines (ESLint): split
   a long component.
 - Every screen handles loading, empty, error and success states.
+- Keep the pagination controls on screen when loading a page fails, so the user can
+  go back or try again.
 - Forms: react-hook-form with a zod schema (`@hookform/resolvers/zod`).
 - Accessible by default: semantic elements, labelled inputs, keyboard usable,
-  `role="alert"` for errors.
+  `role="alert"` for errors. A button repeated in each row names its row
+  (`Delete: Buy milk`), and focus stays in the row when the button
+  is disabled or removed.
 
 ## Logging and telemetry
 Use `log` from `lib/log.ts`, never `console.*` (ESLint checks it). Never log user content.

@@ -190,6 +190,13 @@ def remove_paths(root: Path, removed: set[str]) -> None:
         scripts.rmdir()
 
 
+def rename_paths(root: Path, name: str) -> None:
+    """Rename folders called after the template, e.g. bruno/fullstack."""
+    for path in sorted(root.rglob(TEMPLATE_NAME)):
+        if not SKIPPED_DIRS & set(path.relative_to(root).parts):
+            path.rename(path.with_name(name))
+
+
 def write_text(path: Path, text: str) -> None:
     """Write UTF-8 with the repo's LF line endings, on Windows too (see .gitattributes)."""
     path.write_text(text, encoding="utf-8", newline="\n")
@@ -224,6 +231,7 @@ def init(
     if not {"api", "web"} & layers:
         removed.add("code")
     remove_paths(root, removed)
+    rename_paths(root, name)
     for path in text_files(root):
         original = path.read_text(encoding="utf-8")
         updated = rename(strip_layers(original, removed), name, abbreviation)
