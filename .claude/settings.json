@@ -22,7 +22,8 @@
       "Edit(**/.env.local)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
-      "Bash(task azure:setup*)"
+      "Bash(task azure:setup*)",
+      "Bash(task azure:teardown*)"
     ]
   },
   "hooks": {

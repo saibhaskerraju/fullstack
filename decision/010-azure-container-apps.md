@@ -17,9 +17,11 @@ runs the same images as `compose.yml`, with no second way to configure them.
   frontend's `/api` proxy, as it does locally.
 <!-- <<< layer:api -->
 <!-- >>> layer:web -->
-- The frontend is open only to listed IP ranges, and to nobody by default. The
-  template has no sign-in, and its README says not to expose an app publicly until
-  an auth decision is recorded.
+- The frontend is open to everyone by default, and can be limited to IP ranges
+  (`ALLOWED_IP_RANGES`). Changed on 2027-01-02 by the owner: these are public apps,
+  and a domain name follows. The template still has no sign-in, so whoever finds the
+  address can read and write everything the app offers. An app with private data
+  needs sign-in, with its own decision record, or a limit.
 <!-- <<< layer:web -->
 <!-- >>> layer:db -->
 - **Postgres flexible server** inside the virtual network, with no public
@@ -35,6 +37,8 @@ runs the same images as `compose.yml`, with no second way to configure them.
 - **Two parts, two identities.** A person runs `task azure:setup`, which creates what
   lasts: network, telemetry, identities and roles, and the database. The pipeline only
   deploys containers, so a merge cannot change the network or the data.
+- `task azure:teardown` deletes all of it again, the images included. A person runs
+  it, like the setup.
 - GitHub signs in to Azure with OpenID Connect, as a managed identity that may deploy
   container apps and jobs. GitHub stores three ids and no password.
 <!-- >>> layer:db -->

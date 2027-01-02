@@ -13,7 +13,7 @@ param project string = 'fullstack'
 param location string = resourceGroup().location
 
 // >>> layer:web
-@description('Comma-separated IPv4 CIDR ranges that may open the frontend. Empty: nobody.')
+@description('Comma-separated IPv4 CIDR ranges that may open the frontend. 0.0.0.0/0: everyone. Empty: nobody.')
 @maxLength(256)
 param allowedIpRanges string = ''
 // <<< layer:web

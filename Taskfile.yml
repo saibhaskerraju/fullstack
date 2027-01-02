@@ -318,8 +318,9 @@ tasks:
         --env LOCATION=x --env GITHUB_SUBJECT=x {{.AZURE_TOOLS}} sh -ec
         'for file in *.bicep *.bicepparam; do echo "$file"; bicep lint "$file"; done'
 
-  azure:setup:
-    desc: "Create the Azure environment and connect GitHub to it; a person runs this, once per app"
+  # Runs one of the scripts in infra/setup, signed in as a person.
+  _azure-script:
+    internal: true
     deps: [_azure-tools]
     interactive: true
     vars:
@@ -347,7 +348,20 @@ tasks:
         --env "ALLOWED_IP_RANGES={{.ALLOWED_IP_RANGES}}"
         --env "GITHUB_SUBJECT={{.GITHUB_SUBJECT}}"
         --env "RENEW_MCP_SECRET={{.RENEW_MCP_SECRET}}"
-        {{.AZURE_TOOLS}}
+        {{.AZURE_TOOLS}} python3 setup/{{.SCRIPT}}
+
+  azure:setup:
+    desc: "Create the Azure environment and connect GitHub to it; a person runs this, once per app"
+    cmds:
+      - task: _azure-script
+        vars: { SCRIPT: setup.py }
+
+  azure:teardown:
+    desc: "Delete everything azure:setup and the cd workflow created, data included; a person runs this"
+    cmds:
+      - task: _azure-script
+        vars: { SCRIPT: teardown.py }
+      - task: azure:logout
 
   azure:logout:
     desc: Forget the Azure and GitHub sign-ins that azure:setup keeps in a Docker volume

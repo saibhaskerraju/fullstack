@@ -4,12 +4,12 @@ Bicep for a **development** environment: Azure Container Apps, with images from
 GHCR. Why it looks like this: [ADR-010](../decision/010-azure-container-apps.md).
 
 ```
-internet ── allowed IP ranges only ──┐
+internet ────────────────────────────┐
                                      ▼
  virtual network 10.0.0.0/24
    apps 10.0.0.0/26         Container Apps environment
 <!-- >>> layer:web -->
-                              frontend   public to the allowed IP ranges
+                              frontend   public, or limited to IP ranges
 <!-- <<< layer:web -->
 <!-- >>> layer:api -->
                               backend    inside the environment only
@@ -85,7 +85,7 @@ until you type `yes`. It stops if `flst-dev` belongs to another project. Options
 | `LOCATION` | Azure region, `westeurope` by default. Only counts the first time |
 | `SUBSCRIPTION`, `TENANT` | Which ones, if your account has several |
 <!-- >>> layer:web -->
-| `ALLOWED_IP_RANGES` | Who may open the frontend: `203.0.113.4,198.51.100.0/24`. Asked for if missing |
+| `ALLOWED_IP_RANGES` | Who may open the frontend: `203.0.113.4,198.51.100.0/24`, or `0.0.0.0/0` for everyone. Missing: as it is now, and everyone the first time |
 <!-- <<< layer:web -->
 | `RENEW_MCP_SECRET=1` | Make a new secret for the local Azure MCP server |
 | `REPO` | `<owner>/<name>`, if the `origin` remote is not it |
@@ -147,20 +147,26 @@ logs reach Log Analytics after a few minutes:
 az monitor log-analytics query --workspace "$(az monitor log-analytics workspace show --resource-group flst-dev --workspace-name flst-logs --query customerId --output tsv)" --analytics-query "ContainerAppConsoleLogs_CL | order by TimeGenerated desc | take 100 | project TimeGenerated, ContainerName_s, Log_s" --output table
 ```
 
-To remove everything, including the data:
+## Delete everything
 
 ```bash
-az group delete --name flst-dev
+task azure:teardown
 ```
+
+A person runs this. It shows what goes and asks for the name of the resource group,
+because nothing can be brought back:
+
+| Deleted | Created by |
+|---|---|
+| The resource group: apps, network, telemetry and, if there is one, the database with its data | Setup and pipeline |
 <!-- >>> layer:db -->
-
-Azure keeps the deleted Key Vault for 7 days, and its name with it. To run the setup
-again before that, delete it for good first; `az keyvault list-deleted` shows its name:
-
-```bash
-az keyvault purge --name <name>
-```
+| The Key Vault, which Azure would keep for 7 days | Setup |
 <!-- <<< layer:db -->
+| The app registration `flst-dev-mcp` | Setup |
+| The GitHub environment `dev` with its secrets, and `AZURE_CLIENT_ID` | Setup |
+| The app's images in GHCR. GitHub asks once more for the right to delete them | Pipeline |
+| The Azure values in your `.env.local` files, and both sign-ins | Setup |
 
-The app registration `flst-dev-mcp` is outside the resource group. Delete it in
-Entra ID.
+The repository and your local containers stay. Run it before you delete the
+repository, and again if it stops halfway. Azure keeps the deleted logs for 14 days,
+free of charge, and a new setup with the same name gets them back.

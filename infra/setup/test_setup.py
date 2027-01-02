@@ -132,21 +132,27 @@ def test_ip_ranges_are_normalised() -> None:
     assert setup.ip_ranges(value) == "203.0.113.4/32,198.51.100.0/24"
 
 
-@pytest.mark.parametrize("value", ["0.0.0.0/0", "home", "203.0.113.4/24", "::1"])
+@pytest.mark.parametrize("value", ["home", "203.0.113.4/24", "::1"])
 def test_ip_ranges_refused(value: str) -> None:
     with pytest.raises(setup.SetupError, match="ALLOWED_IP_RANGES"):
         setup.ip_ranges(value)
 
 
-def test_ip_ranges_default_to_the_present_ones(
-    cloud: Cloud, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("present", "chosen"),
+    [
+        ([], "0.0.0.0/0"),
+        ([{"tags": {"allowed-ip-ranges": ""}}], "0.0.0.0/0"),
+        ([{"tags": {"allowed-ip-ranges": "203.0.113.4/32"}}], "203.0.113.4/32"),
+    ],
+)
+def test_the_frontend_is_open_to_everyone_unless_it_was_limited(
+    cloud: Cloud, monkeypatch: pytest.MonkeyPatch, present: list, chosen: str
 ) -> None:
     monkeypatch.delenv("ALLOWED_IP_RANGES")
-    monkeypatch.setattr("builtins.input", lambda _: "")
-    tags = {"allowed-ip-ranges": "203.0.113.4/32"}
-    cloud.answers["az resource list"] = [{"tags": tags}]
+    cloud.answers["az resource list"] = present
 
-    assert setup.chosen_ip_ranges() == "203.0.113.4/32"
+    assert setup.chosen_ip_ranges() == chosen
 
 
 # <<< layer:web
