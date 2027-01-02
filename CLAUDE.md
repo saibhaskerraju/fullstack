@@ -99,8 +99,8 @@ pre-commit only.
 ## Claude Code configuration
 `.claude/settings.json` is committed and holds what the harness enforces rather
 than what an agent is asked to remember: the commit and PR attribution, an
-allowlist for this repo's own commands, a refusal to read or edit any
-`.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
+allowlist for this repo's own commands except `task azure:setup`, a refusal to
+read or edit any `.env.local`, and a `PostToolUse` hook that runs `.claude/hooks/format.py` on
 each file written. That hook formats those files with the same tools pre-commit
 uses, so `task check` does not fail on formatting. Its image versions are pinned
 in both places; bump them together.

@@ -21,7 +21,8 @@
       "Read(**/.env.local)",
       "Edit(**/.env.local)",
       "Bash(git push --force*)",
-      "Bash(git push -f*)"
+      "Bash(git push -f*)",
+      "Bash(task azure:setup*)"
     ]
   },
   "hooks": {
